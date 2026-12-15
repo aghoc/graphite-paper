@@ -7,7 +7,7 @@ use crate::paper::lang::{self, Lang, LangInfo};
 use crate::paper::library::{ChatThread, Folder, Library, Meta};
 use crate::paper::model::{self, Doc};
 use crate::paper::translate::Mode;
-use crate::paper::{arxiv, ask, llm, pdf, recommend, roadmap, search, translate};
+use crate::paper::{anatomy, arxiv, notebook, ask, llm, pdf, recommend, roadmap, search, translate};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -36,6 +36,8 @@ pub struct AppState {
     /// Keyed by paper id, mode and language; a translation and an easy explanation, or two
     /// languages, can run at once.
     pub(crate) jobs: Mutex<HashMap<(String, Mode, Lang), Job>>,
+    /// 돌고 있는 기출분석의 멈춤 깃발: 논문 id → 깃발
+    anatomy_jobs: Mutex<HashMap<String, Arc<AtomicBool>>>,
 }
 
 impl AppState {
@@ -48,6 +50,7 @@ impl AppState {
             library: Library::open(root)?,
             llm: llm::Store::new(&app_data),
             jobs: Mutex::new(HashMap::new()),
+            anatomy_jobs: Mutex::new(HashMap::new()),
         })
     }
 
@@ -59,6 +62,9 @@ impl AppState {
     pub fn cancel_all(&self) {
         for job in self.jobs.lock().unwrap().values() {
             job.cancel.store(true, Ordering::Relaxed);
+        }
+        for flag in self.anatomy_jobs.lock().unwrap().values() {
+            flag.store(true, Ordering::Relaxed);
         }
     }
 }
@@ -606,6 +612,227 @@ pub fn summarize(
         reply,
         saved: false,
     })
+}
+
+// ───────────────────────── 기출분석 ─────────────────────────
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnatomyOverview {
+    pub sections: Vec<anatomy::Section>,
+    /// 처음 열 때 고를 섹션 key
+    pub default_key: Option<String>,
+    /// 지금 원문과 지문이 맞는 저장된 분석만
+    pub saved: HashMap<String, anatomy::SectionAnatomy>,
+    pub max_sentences: usize,
+}
+
+/// 논문의 섹션 목록과 저장된 기출분석
+#[tauri::command]
+pub fn anatomy_overview(
+    state: State<'_, Arc<AppState>>,
+    doc_id: String,
+    lang: Lang,
+) -> Result<AnatomyOverview, String> {
+    let doc = state.library.doc(&doc_id)?;
+    let sections = anatomy::sections(&doc);
+    let default_key = anatomy::default_section(&sections).map(|s| s.key.clone());
+    let mut saved = state.library.anatomy(&doc_id, lang);
+    saved.retain(|k, a| sections.iter().any(|s| &s.key == k && s.fingerprint == a.fingerprint));
+    Ok(AnatomyOverview {
+        sections,
+        default_key,
+        saved,
+        max_sentences: anatomy::MAX_SENTENCES,
+    })
+}
+
+#[derive(Clone, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum AnatomyEvent {
+    Step { done: usize, total: usize },
+}
+
+/// 섹션 하나를 기출분석해서 저장한다. 한 논문에서는 한 번에 하나만 돈다.
+#[tauri::command]
+pub async fn anatomy_analyze(
+    state: State<'_, Arc<AppState>>,
+    doc_id: String,
+    section: String,
+    lang: Lang,
+    on_event: tauri::ipc::Channel<AnatomyEvent>,
+) -> Result<anatomy::SectionAnatomy, String> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let doc = state.library.doc(&doc_id)?;
+        let sections = anatomy::sections(&doc);
+        let sec = sections
+            .iter()
+            .find(|s| s.key == section)
+            .ok_or_else(|| "Couldn't find that section".to_string())?;
+        if !anatomy::analyzable(sec.kind) {
+            return Err("This section can't be analyzed yet".to_string());
+        }
+        let backend = state.backend()?;
+        let cancel = Arc::new(AtomicBool::new(false));
+        {
+            let mut jobs = state.anatomy_jobs.lock().unwrap();
+            if jobs.contains_key(&doc_id) {
+                return Err("An analysis is already running for this paper".to_string());
+            }
+            jobs.insert(doc_id.clone(), cancel.clone());
+        }
+        let result = anatomy::analyze(&backend, &doc, sec, lang, &cancel, |done, total| {
+            let _ = on_event.send(AnatomyEvent::Step { done, total });
+        });
+        state.anatomy_jobs.lock().unwrap().remove(&doc_id);
+        let made = result?;
+        state.library.set_anatomy_section(&doc_id, lang, &made)?;
+        Ok(made)
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn anatomy_cancel(state: State<'_, Arc<AppState>>, doc_id: String) {
+    if let Some(flag) = state.anatomy_jobs.lock().unwrap().get(&doc_id) {
+        flag.store(true, Ordering::Relaxed);
+    }
+}
+
+// ───────────────────────── 기출 노트 ─────────────────────────
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotebookOverview {
+    /// 기출분석이 있는 논문, 서재에 넣은 순서(최근 먼저)
+    pub papers: Vec<notebook::NotebookPaper>,
+    pub picks: Vec<notebook::Pick>,
+    /// 지금 언어로 쓴 공통점 분석, 최근 먼저
+    pub insights: Vec<notebook::Insight>,
+}
+
+#[tauri::command]
+pub async fn notebook_overview(
+    state: State<'_, Arc<AppState>>,
+    lang: Lang,
+) -> Result<NotebookOverview, String> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let metas = state.library.list();
+        let ids: std::collections::HashSet<&str> = metas.iter().map(|m| m.id.as_str()).collect();
+        let nb = state.library.notebook();
+        let picks = nb.picks.into_iter().filter(|p| ids.contains(p.paper_id.as_str())).collect();
+        let mut insights: Vec<_> = nb.insights.into_iter().filter(|i| i.lang == lang).collect();
+        insights.sort_by_key(|i| std::cmp::Reverse(i.created_at));
+        let papers = metas
+            .iter()
+            .filter_map(|m| {
+                let mut sections: Vec<_> = state.library.anatomy(&m.id, lang).into_values().collect();
+                if sections.is_empty() {
+                    return None;
+                }
+                sections.sort_by_key(|s| s.key.parse::<u32>().unwrap_or(0));
+                Some(notebook::NotebookPaper {
+                    id: m.id.clone(),
+                    title: m.title.clone(),
+                    added_at: m.added_at,
+                    sections,
+                })
+            })
+            .collect();
+        Ok(NotebookOverview { papers, picks, insights })
+    })
+    .await
+}
+
+/// 문장 하나를 기출 노트에 담는다. 같은 문장은 한 번만.
+#[tauri::command]
+pub fn notebook_add_pick(
+    state: State<'_, Arc<AppState>>,
+    mut pick: notebook::Pick,
+) -> Result<notebook::Pick, String> {
+    if pick.text.trim().is_empty() || pick.text.len() > 4000 {
+        return Err("Couldn't save".to_string());
+    }
+    pick.added_at = now_ms();
+    pick.id = format!("p{}", pick.added_at);
+    let mut out = pick.clone();
+    state.library.update_notebook(|nb| {
+        match nb.picks.iter().find(|p| p.paper_id == pick.paper_id && p.key == pick.key) {
+            Some(old) => out = old.clone(),
+            None => nb.picks.push(pick),
+        }
+    })?;
+    Ok(out)
+}
+
+/// 담은 문장이나 공통점 분석을 지운다
+#[tauri::command]
+pub fn notebook_remove(state: State<'_, Arc<AppState>>, id: String) -> Result<(), String> {
+    state.library.update_notebook(|nb| {
+        nb.picks.retain(|p| p.id != id);
+        nb.insights.retain(|i| i.id != id);
+    })?;
+    Ok(())
+}
+
+/// 같은 종류 섹션을 분석한 논문들의 공통점을 AI로 정리해 노트에 저장한다
+#[tauri::command]
+pub async fn notebook_insight(
+    state: State<'_, Arc<AppState>>,
+    kind: String,
+    paper_ids: Vec<String>,
+    lang: Lang,
+    on_event: tauri::ipc::Channel<AskEvent>,
+) -> Result<notebook::Insight, String> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let mut papers = Vec::new();
+        for id in paper_ids.iter().take(notebook::MAX_PAPERS) {
+            let Ok(doc) = state.library.doc(id) else { continue };
+            let sec = state
+                .library
+                .anatomy(id, lang)
+                .into_values()
+                .filter(|s| s.kind == kind)
+                .min_by_key(|s| s.key.parse::<u32>().unwrap_or(0));
+            if let Some(sec) = sec {
+                papers.push((doc, sec));
+            }
+        }
+        let backend = state.backend()?;
+        let text = notebook::insight_stream(
+            &backend,
+            &kind,
+            &papers,
+            lang,
+            &AtomicBool::new(false),
+            |d| {
+                let _ = on_event.send(AskEvent::Delta { text: d.to_string() });
+            },
+        )?;
+        let created_at = now_ms();
+        let insight = notebook::Insight {
+            id: format!("i{created_at}"),
+            created_at,
+            kind,
+            lang,
+            paper_ids: papers.iter().map(|(d, _)| d.id.clone()).collect(),
+            paper_titles: papers.iter().map(|(d, _)| d.title.clone()).collect(),
+            text,
+        };
+        state.library.update_notebook(|nb| nb.insights.push(insight.clone()))?;
+        Ok(insight)
+    })
+    .await
 }
 
 /// Opens the paper's abstract page on arxiv.org in the default browser. Only arXiv IDs are accepted,

@@ -73,8 +73,8 @@ const looksLikePaperLink = (s) => {
 
 /** 논문 상태. state.doc(main.js)은 화면 공통 정보, P는 논문 기능 정보 */
 const P = {
-  view: "doc",               // doc | ai | search | roadmap
-  lang: store.get("paper.lang", "ko"),
+  view: "doc",               // doc | ai | search | roadmap | notes
+  lang: "ko",
   langs: [],
   papers: [],                // 서재 (library_list)
   folders: [],               // 서재 폴더 (library_folders)
@@ -755,6 +755,7 @@ const pdfView = {
     trView.follow(true);
     figure.detectAll(pages, () => this.pages === pages);
     this.mountLinks(pages, () => this.pages === pages);
+    if (typeof anView !== "undefined") anView.afterSettle();
   },
   backState: null,
   backTimer: 0,
@@ -1164,6 +1165,7 @@ content.addEventListener("click", (e) => {
   if (!key) return;
   pdfView.mark(key, "active");
   trView.showSent(key);
+  if (typeof anView !== "undefined") anView.showSent(key);
   const quote = sentenceText(key);
   if (quote.length >= 2) {
     bubble.showSent(`pdf:${key}`, quote, () => pdfView.sentRects(key), sentenceContext(key));
@@ -1562,8 +1564,17 @@ function closePaper() {
   state.doc = null;
   ask.clearPaper();
   trView.render();
+  if (typeof anView !== "undefined") anView.docChanged();
   setView("doc");
 }
+
+/** 홈: 열린 논문을 닫고 시작 화면으로 간다. 저장하지 않은 편집이 있으면 막는다 */
+function goHome() {
+  if (state.dirty) { toast("저장하지 않은 변경이 있어요. 저장한 뒤에 홈으로 가요"); return; }
+  if (state.editing && typeof toggleEdit === "function") toggleEdit(false);
+  if (state.doc) closePaper(); else setView("doc");
+}
+$("btn-home").addEventListener("click", goHome);
 
 // ───────────────────────── 열기 ─────────────────────────
 
@@ -1593,6 +1604,7 @@ async function openPaper(id, { start = false } = {}) {
     renderPapers();
     files.markCurrent?.();
     trView.render();
+    if (typeof anView !== "undefined") anView.docChanged();
     if (!same) { viewer.scrollTop = 0; renderReader(); }
     if (start) rside.show("tr");
     await loadTranslation({ start });
@@ -1761,6 +1773,7 @@ const rside = {
     store.set("paper.sideOpen", true);
     this.sync();
     if (tab === "ask") { ask.render(); setTimeout(() => ask.input.focus(), 0); }
+    else if (tab === "an") { if (typeof anView !== "undefined") anView.show(); }
     else trView.follow(true);
   },
   hide() {
@@ -1808,7 +1821,7 @@ $("btn-roadmap").addEventListener("click", () => P.doc && isPaper() && roadmap.s
 /** main.js의 updateChrome이 부른다: 제목줄·사이드바를 논문 화면에 맞춘다 */
 function paperChrome() {
   app.classList.toggle("is-paper", isPaper());
-  const titles = { ai: "AI로 논문 찾기", search: "arXiv 검색", roadmap: "읽기 로드맵" };
+  const titles = { ai: "AI로 논문 찾기", search: "arXiv 검색", roadmap: "읽기 로드맵", notes: "기출 노트" };
   if (P.view !== "doc") {
     $("doc-name").textContent = titles[P.view];
     $("doc-name").title = "";
@@ -1830,20 +1843,12 @@ function renderPapersCurrent() {
 
 // ───────────────────────── 언어 ─────────────────────────
 
+/** 번역·질문 언어는 한국어로 고정한다. 예전에 다른 언어를 골라 둔 설정도 한국어로 돌려 놓는다 */
 async function loadLangs() {
-  try { P.langs = await invoke("languages"); } catch { P.langs = []; }
-  if (!P.langs.some((l) => l.code === P.lang)) P.lang = P.langs.some((l) => l.code === "ko") ? "ko" : P.langs[0]?.code ?? "ko";
-  const sel = $("lang-select");
-  sel.replaceChildren(...P.langs.map((l) => new Option(`${l.native} · ${l.name}`, l.code)));
-  sel.value = P.lang;
-  $("lang-label").textContent = langName();
+  P.langs = [{ code: "ko", native: "한국어", name: "Korean" }];
+  P.lang = "ko";
+  store.set("paper.lang", "ko");
 }
-$("lang-select").addEventListener("change", (e) => {
-  P.lang = e.target.value;
-  store.set("paper.lang", P.lang);
-  $("lang-label").textContent = langName();
-  if (P.doc && isPaper()) loadTranslation();
-});
 
 // ───────────────────────── 모델 ─────────────────────────
 
@@ -1887,72 +1892,6 @@ const SLOT_GROUPS = [
       },
     ],
   },
-  {
-    title: "클라우드 API",
-    items: [
-      {
-        slot: "openai:gemini", provider: "openai", preset: "gemini", badge: "Ge", name: "Google Gemini", kind: "API 키",
-        short: "Gemini 2.5 · AI Studio",
-        desc: "Google AI Studio API 키로 Gemini 2.5 모델을 바로 연결해요. 빠르고 긴 논문 번역에 잘 맞아요.",
-        keyHint: "AIza…로 시작하는 Google AI Studio API 키를 붙여 넣으세요",
-        customPh: "예: gemini-2.5-pro, gemini-2.5-flash",
-      },
-      {
-        slot: "anthropic", provider: "anthropic", badge: "An", name: "Anthropic", kind: "API 키",
-        short: "Claude API",
-        desc: "내 Anthropic API 키로 Claude 모델을 직접 호출해요.",
-        keyHint: "sk-ant-…로 시작하는 Anthropic API 키를 붙여 넣으세요",
-        customPh: "예: claude-sonnet-5-5",
-      },
-      {
-        slot: "openai:openai", provider: "openai", preset: "openai", badge: "OA", name: "OpenAI", kind: "API 키",
-        short: "GPT · o-시리즈",
-        desc: "내 OpenAI API 키로 GPT 및 추론 모델을 연결해요.",
-        keyHint: "sk-…로 시작하는 OpenAI API 키를 붙여 넣으세요",
-        customPh: "예: gpt-4.1-mini, gpt-4.1",
-      },
-      {
-        slot: "openai:openrouter", provider: "openai", preset: "openrouter", badge: "OR", name: "OpenRouter", kind: "API 키",
-        short: "멀티 모델 게이트웨이",
-        desc: "OpenRouter 키 하나로 Claude, Gemini, GPT 등 여러 회사의 모델을 골라 써요.",
-        keyHint: "sk-or-…로 시작하는 OpenRouter API 키를 붙여 넣으세요",
-        customPh: "예: google/gemini-2.5-flash",
-      },
-      {
-        slot: "openai:deepseek", provider: "openai", preset: "deepseek", badge: "DS", name: "DeepSeek", kind: "API 키",
-        short: "DeepSeek API",
-        desc: "DeepSeek API 키로 빠르고 경제적으로 논문을 번역해요.",
-        keyHint: "sk-…로 시작하는 DeepSeek API 키를 붙여 넣으세요",
-        customPh: "예: deepseek-chat, deepseek-reasoner",
-      },
-      {
-        slot: "openai:opengateway", provider: "openai", preset: "opengateway", badge: "OG", name: "OpenGateway", kind: "API 키",
-        short: "통합 API",
-        desc: "OpenGateway API 키로 여러 모델을 한곳에서 호출해요.",
-        keyHint: "OpenGateway API 키를 붙여 넣으세요",
-        customPh: "예: anthropic/claude-sonnet-5-5",
-      },
-    ],
-  },
-  {
-    title: "로컬 · 직접 연결",
-    items: [
-      {
-        slot: "openai:ollama", provider: "openai", preset: "ollama", badge: "Ol", name: "Ollama (로컬)", kind: "로컬 서버",
-        short: "localhost:11434",
-        desc: "이 컴퓨터에서 실행 중인 Ollama 로컬 모델로 오프라인 번역과 질문을 해요.",
-        customPh: "예: qwen2.5:14b, llama3.3",
-      },
-      {
-        slot: "openai:custom", provider: "openai", preset: "custom", badge: "Cu", name: "직접 입력 (Custom)", kind: "직접 연결",
-        short: "OpenAI 호환 주소",
-        desc: "사내 프록시, LM Studio, vLLM 등 OpenAI 호환 API 주소를 직접 입력해 연결해요.",
-        keyHint: "인증이 필요한 서버라면 API 키를 입력하세요 (선택)",
-        customPh: "서버에서 제공하는 모델 ID 입력",
-        optionalKey: true,
-      },
-    ],
-  },
 ];
 const ALL_SLOTS = SLOT_GROUPS.flatMap((g) => g.items);
 const slotMeta = (slot) => ALL_SLOTS.find((x) => x.slot === slot) ?? ALL_SLOTS[0];
@@ -1962,13 +1901,6 @@ const PROVIDER_ICONS = {
   "claude-code": { file: "claude-color.svg" },
   codex: { file: "codex-color.svg", full: true },
   "gemini-cli": { file: "geminicli-color.svg", full: true },
-  "openai:gemini": { file: "gemini-color.svg" },
-  anthropic: { file: "anthropic.svg", mono: true },
-  "openai:openai": { file: "openai.svg", mono: true },
-  "openai:openrouter": { file: "openrouter.svg", mono: true },
-  "openai:deepseek": { file: "deepseek-color.svg" },
-  "openai:opengateway": { file: "opengateway.svg", full: true },
-  "openai:ollama": { file: "ollama.svg", mono: true },
 };
 
 /** 공급자별 공식 브랜드 로고 */
@@ -1995,31 +1927,9 @@ const KNOWN = {
     { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash", note: "빠르고 균형이 좋아요" },
     { id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite", note: "가장 빠르고 가벼워요" },
   ],
-  "openai:gemini": [
-    { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash", note: "추천 · 빠르고 번역 품질이 좋아요" },
-    { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", note: "가장 뛰어나요. 수식·심층 질문에 강해요" },
-    { id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite", note: "가장 빠르고 저렴해요" },
-  ],
-  anthropic: [
-    { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", note: "균형이 좋아요" },
-    { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "가장 뛰어나요. 논문당 비용이 더 들어요" },
-    { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", note: "가장 빠르고 저렴해요" },
-  ],
-  "openai:openai": [
-    { id: "gpt-4.1-mini", name: "GPT-4.1 mini", note: "빠르고 경제적이에요" },
-    { id: "gpt-4.1", name: "GPT-4.1", note: "정확하고 자연스러워요" },
-    { id: "o4-mini", name: "o4-mini", note: "추론에 강해요" },
-  ],
-  "openai:deepseek": [
-    { id: "deepseek-chat", name: "DeepSeek Chat", note: "빠르고 저렴해요" },
-    { id: "deepseek-reasoner", name: "DeepSeek Reasoner", note: "추론형 모델" },
-  ],
-  "openai:opengateway": [
-    { id: "anthropic/claude-sonnet-5-5", name: "Claude Sonnet 5.5", note: "기본 추천 모델" },
-  ],
 };
 
-const slotOf = (s) => (s.provider === "openai" ? `openai:${s.preset}` : s.provider);
+const slotOf = (s) => s.provider;
 const modelLabelFor = (slot, model) => {
   const k = KNOWN[slot]?.find((m) => m.id === model);
   if (k?.name) return k.name;
@@ -2028,25 +1938,21 @@ const modelLabelFor = (slot, model) => {
   if (slot === "gemini-cli") return "Gemini CLI 기본 모델";
   return "모델을 고르지 않았어요";
 };
-const modelLabel = (st) => modelLabelFor(st.provider === "openai" ? `openai:${st.preset}` : st.provider, st.model);
+const modelLabel = (st) => modelLabelFor(st.provider, st.model);
 
 const PROBLEM_TEXT = {
   "claude-code:missing": "Claude Code가 설치되어 있지 않아요. 아래 명령어로 설치한 뒤 로그인해 주세요.",
   "claude-code:logged-out": "Claude Code에 로그인되어 있지 않아요. 터미널에서 claude auth login 을 실행한 뒤 다시 확인해 주세요.",
   "codex:missing": "Codex가 설치되어 있지 않아요. Codex CLI나 ChatGPT 앱을 설치해 주세요.",
   "codex:logged-out": "Codex에 로그인되어 있지 않아요. 터미널에서 codex login 을 실행해 주세요.",
-  "gemini-cli:missing": "Gemini CLI가 설치되어 있지 않아요. 터미널에서 @google/gemini-cli 를 설치하거나, Google Gemini API를 사용해 보세요.",
+  "gemini-cli:missing": "Gemini CLI가 설치되어 있지 않아요. 터미널에서 @google/gemini-cli 를 설치해 주세요.",
   "gemini-cli:logged-out": "Gemini CLI에 Google 계정이 로그인되어 있지 않아요. 터미널에서 gemini 를 실행해 로그인해 주세요.",
-  "no-key": "{label} API 키가 필요해요.",
   "no-model": "{label} 모델을 골라 주세요.",
-  "bad-url": "API 주소를 넣어 주세요. 외부 주소는 https://로 시작해야 해요.",
 };
 const PROBLEM_SHORT = {
   missing: "미설치",
   "logged-out": "로그인 필요",
-  "no-key": "키 필요",
   "no-model": "모델 필요",
-  "bad-url": "주소 필요",
 };
 function problemTextFor(provider, label, problem) {
   if (!problem) return "";
@@ -2061,7 +1967,7 @@ async function checkLlm() {
   try { P.llm = await invoke("llm_status"); } catch (e) { P.llm = null; }
   const btn = $("btn-model");
   const st = P.llm;
-  const activeSlot = st ? (st.provider === "openai" ? `openai:${st.preset}` : st.provider) : "claude-code";
+  const activeSlot = st ? st.provider : "claude-code";
   $("model-logo").innerHTML = providerLogo(activeSlot);
   $("model-name").textContent = st ? modelLabel(st) : "모델 확인 못 함";
   $("model-provider").textContent = st ? (st.backup ? `${st.label} → ${st.backup.label}` : st.label) : "";
@@ -2111,8 +2017,6 @@ const modelDialog = {
   selectSlot(slot) {
     if (this.viewing === slot) return;
     this.viewing = slot;
-    $("model-key").value = "";
-    $("model-key").type = "password";
     $("model-custom").value = "";
     this.setTest("", "");
     this.render();
@@ -2132,7 +2036,7 @@ const modelDialog = {
     if (!models[slot] && !this.resolvedModel(slot) && $("model-pick").value) {
       models[slot] = $("model-pick").value;
     }
-    const next = { ...s, provider: meta.provider, preset: meta.preset ?? s.preset, models };
+    const next = { ...s, provider: meta.provider, models };
     await this.save(next);
     toast(`${meta.name}로 전환했어요`);
   },
@@ -2142,9 +2046,6 @@ const modelDialog = {
     if (explicit) return explicit;
     if (this.overview[slot]?.model) return this.overview[slot].model;
     if (slot === "claude-code") return "sonnet";
-    if (slot === "anthropic") return "claude-sonnet-5-5";
-    const meta = slotMeta(slot);
-    if (meta.preset) return this.cfg.presets.find((p) => p.id === meta.preset)?.model ?? "";
     return "";
   },
   renderActivePill() {
@@ -2196,7 +2097,6 @@ const modelDialog = {
     // 오른쪽 상세 패널
     const slot = this.viewing;
     const meta = slotMeta(slot);
-    const preset = meta.preset ? this.cfg.presets.find((p) => p.id === meta.preset) : null;
     const ov = this.overview[slot];
     const isActive = slot === activeSlot;
 
@@ -2215,7 +2115,7 @@ const modelDialog = {
     $("mdet-status-title").textContent = !ov ? "상태를 확인하는 중…"
       : !problem ? "연결 준비됨"
       : (PROBLEM_SHORT[problem] ?? "설정이 필요해요");
-    const endpoint = ov?.cliPath || (slot === "anthropic" ? "https://api.anthropic.com" : slot === "openai:custom" ? (s.baseUrl || "주소 미입력") : preset?.base || "");
+    const endpoint = ov?.cliPath || "";
     $("mdet-endpoint").textContent = endpoint;
     $("mdet-endpoint").title = endpoint;
     $("mdet-status-msg").textContent = !ov ? ""
@@ -2223,10 +2123,9 @@ const modelDialog = {
       : `${modelLabelFor(slot, this.resolvedModel(slot))} 모델로 바로 번역·질문할 수 있어요.`;
 
     // CLI 설치·로그인 안내 카드
-    const isCli = meta.provider === "claude-code" || meta.provider === "codex" || meta.provider === "gemini-cli";
     const guide = $("mdet-cli-guide");
-    guide.hidden = !isCli;
-    if (isCli) {
+    guide.hidden = false;
+    {
       const stepsEl = $("mdet-cli-steps");
       stepsEl.replaceChildren(...(meta.steps ?? []).map((st) => {
         const row = document.createElement("div");
@@ -2242,29 +2141,6 @@ const modelDialog = {
         row.appendChild(copy);
         return row;
       }));
-    }
-
-    // Custom URL 카드
-    $("model-url-field").hidden = slot !== "openai:custom";
-    if (slot === "openai:custom" && document.activeElement !== $("model-url")) {
-      $("model-url").value = s.baseUrl ?? "";
-    }
-
-    // API 키 카드 (클라우드 API + Custom 선택 키)
-    const showKey = slot === "anthropic" || !!preset?.needsKey || !!meta.optionalKey;
-    $("model-key-form").hidden = !showKey;
-    if (showKey) {
-      const hasKey = slot in (this.cfg.keyHints ?? {});
-      const tail = this.cfg.keyHints?.[slot] ?? "";
-      const badge = $("model-key-badge");
-      badge.textContent = hasKey ? (tail ? `저장됨 ••••${tail}` : "저장됨") : (meta.optionalKey ? "선택 사항" : "미등록");
-      badge.className = `mdet-tag${hasKey ? " is-ok" : ""}`;
-      $("model-key").placeholder = hasKey
-        ? (tail ? `새 키로 바꾸려면 붙여 넣으세요 (현재 ••••${tail})` : "새 키로 바꾸려면 붙여 넣으세요")
-        : (meta.keyHint ?? "API 키를 붙여 넣으세요");
-      $("model-key-clear").hidden = !hasKey;
-      const hasPage = slot === "anthropic" || !!(preset?.keys);
-      $("model-key-page").hidden = !hasPage;
     }
 
     // 모델 선택 카드
@@ -2345,7 +2221,7 @@ const modelDialog = {
     const resolved = this.resolvedModel(slot);
     const opts = list.map((m) => new Option(m.name ? `${m.name}${m.note ? ` — ${m.note}` : ""}` : m.id, m.id));
     if (explicit && !list.some((m) => m.id === explicit)) opts.unshift(new Option(`${explicit} (직접 지정)`, explicit));
-    if (!opts.length) opts.push(new Option(this.loadingModels ? "모델 목록을 불러오는 중…" : "API 키를 저장하거나 아래에 모델 ID를 입력하세요", ""));
+    if (!opts.length) opts.push(new Option(this.loadingModels ? "모델 목록을 불러오는 중…" : "아래에 모델 ID를 입력하세요", ""));
     sel.replaceChildren(...opts);
     sel.value = explicit || (list.some((m) => m.id === resolved) ? resolved : (list[0]?.id ?? ""));
     const canFetch = slot !== "claude-code" && slot !== "gemini-cli";
@@ -2387,13 +2263,6 @@ $("mdet-foot-use").addEventListener("click", () => {
 modelDialog.el.addEventListener("mousedown", (e) => { if (e.target === modelDialog.el) modelDialog.close(); });
 modelDialog.el.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); modelDialog.close(); } });
 
-$("model-url-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const url = $("model-url").value.trim();
-  await modelDialog.save({ ...modelDialog.cfg.settings, baseUrl: url });
-  modelDialog.loadModels("openai:custom", { force: true });
-  toast("API 주소를 저장했어요");
-});
 $("model-pick").addEventListener("change", (e) => {
   const s = modelDialog.cfg.settings;
   const slot = modelDialog.viewing;
@@ -2411,48 +2280,6 @@ $("model-custom-form").addEventListener("submit", async (e) => {
 });
 $("model-refresh").addEventListener("click", () => modelDialog.loadModels(modelDialog.viewing, { force: true }));
 
-$("model-key-eye").addEventListener("click", () => {
-  const inp = $("model-key");
-  const show = inp.type === "password";
-  inp.type = show ? "text" : "password";
-  $("model-key-eye").title = show ? "키 숨기기" : "키 보기";
-});
-$("model-key-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const key = $("model-key").value.trim();
-  if (!key) { $("model-key").focus(); return; }
-  const slot = modelDialog.viewing;
-  try {
-    modelDialog.cfg = await invoke("llm_set_key", { key, slot });
-    toast("API 키를 저장했어요");
-  } catch (err) { toast(koText(err)); return; }
-  $("model-key").value = "";
-  $("model-key").type = "password";
-  // 기본 모델이 비어 있는 서비스(OpenAI·DeepSeek 등)는 드롭다운에 보이는 추천 모델을 함께 저장해 바로 쓸 수 있게 한다
-  const curS = modelDialog.cfg.settings;
-  if (!curS.models?.[slot] && !modelDialog.resolvedModel(slot) && $("model-pick").value) {
-    await modelDialog.save({ ...curS, models: { ...(curS.models ?? {}), [slot]: $("model-pick").value } });
-  } else {
-    modelDialog.render();
-    modelDialog.refreshOverview();
-    checkLlm();
-  }
-  modelDialog.loadModels(slot, { force: true });
-});
-$("model-key-clear").addEventListener("click", async () => {
-  const slot = modelDialog.viewing;
-  try {
-    modelDialog.cfg = await invoke("llm_set_key", { key: "", slot });
-    toast("API 키를 삭제했어요");
-  } catch (err) { toast(koText(err)); return; }
-  modelDialog.modelsBySlot.delete(slot);
-  modelDialog.render();
-  modelDialog.refreshOverview();
-  checkLlm();
-});
-$("model-key-page").addEventListener("click", () =>
-  invoke("llm_open_key_page", { slot: modelDialog.viewing }).catch((e) => toast(koText(e))));
-
 $("model-test").addEventListener("click", async () => {
   const slot = modelDialog.viewing;
   modelDialog.setTest("연결을 확인하는 중…");
@@ -2465,6 +2292,24 @@ $("model-test").addEventListener("click", async () => {
     if (modelDialog.viewing === slot) modelDialog.setTest(koText(e), "err");
   }
 });
+
+// ───────────────────────── 구독 연결 가이드 ─────────────────────────
+
+const guide = {
+  el: $("guide-dialog"),
+  /** 문서 스타일 페이지를 iframe으로 연다. 지금 고른 프로그램과 테마를 넘긴다 */
+  show() {
+    const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    $("guide-frame").src = `guide/guide.html?p=${encodeURIComponent(modelDialog.viewing || "claude-code")}&theme=${theme}`;
+    this.el.hidden = false;
+    $("guide-close").focus();
+  },
+  close() { this.el.hidden = true; $("guide-frame").src = "about:blank"; },
+};
+$("model-guide-open").addEventListener("click", () => guide.show());
+$("guide-close").addEventListener("click", () => guide.close());
+guide.el.addEventListener("mousedown", (e) => { if (e.target === guide.el) guide.close(); });
+guide.el.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); guide.close(); } });
 
 // ───────────────────────── 질문·요약 패널 ─────────────────────────
 
@@ -2905,7 +2750,9 @@ const bubble = {
     const r = rects[rects.length - 1] ?? this.range?.getBoundingClientRect();
     if (!r || (!r.width && !r.height)) return;
     const w = this.el.offsetWidth, h = this.el.offsetHeight;
-    const left = Math.min(Math.max((r.left + r.right) / 2 - w / 2, 8), innerWidth - w - 8);
+    // 넓은 글줄 한가운데로 가면 옆 단 글자까지 덮으므로, 고른 줄의 끝 글자 쪽에 붙인다
+    const anchor = r.width > w ? r.right - w : (r.left + r.right) / 2 - w / 2;
+    const left = Math.min(Math.max(anchor, 8), innerWidth - w - 8);
     const below = r.bottom + 10 + h <= innerHeight - 8;
     this.el.style.left = `${left}px`;
     this.el.style.top = `${below ? r.bottom + 10 : Math.max((rects[0] ?? r).top - 10 - h, 8)}px`;
@@ -4325,7 +4172,11 @@ $("roadmap-redo").addEventListener("click", () => roadmap.show(roadmap.docId, ro
 $("btn-pdf").addEventListener("click", pickPdf);
 $("btn-link-side").addEventListener("click", () => linkDialog.show());
 document.querySelectorAll(".papers-nav button[data-view]").forEach((b) =>
-  b.addEventListener("click", () => { setView(b.dataset.view); if (b.dataset.view === "ai") ai.render(); }));
+  b.addEventListener("click", () => {
+    setView(b.dataset.view);
+    if (b.dataset.view === "ai") ai.render();
+    if (b.dataset.view === "notes" && typeof notes !== "undefined") notes.load();
+  }));
 
 // ───────────────────────── 시작 ─────────────────────────
 

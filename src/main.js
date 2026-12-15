@@ -79,7 +79,9 @@ function toast(msg) {
   toastTimer = setTimeout(() => (el.hidden = true), 1800);
 }
 
-const isDark = () => matchMedia("(prefers-color-scheme: dark)").matches;
+// 화면 테마: 설정에서 시스템·라이트·다크 중 고른다 (기본은 시스템을 따른다)
+const themePref = () => { const v = store.get("themePref", "system"); return v === "light" || v === "dark" ? v : "system"; };
+const isDark = () => themePref() === "dark" || (themePref() === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
 // ui.css의 다크 토큰은 <html data-theme="dark">로 켠다
 const applyTheme = () => (document.documentElement.dataset.theme = isDark() ? "dark" : "light");
 applyTheme();
@@ -436,9 +438,14 @@ function setSideTab(tab, { remember = true } = {}) {
   const shown = clean === "toc" && !state.doc ? "papers" : clean;
   app.dataset.side = shown;
   for (const t of ["papers", "toc"]) $(`tab-${t}`).setAttribute("aria-selected", String(shown === t));
+  // 문서가 없으면 목차가 없다. 막기만 하지 않고 이유를 알려 준다 (호버 도구 설명은 tooltip.js)
+  $("tab-toc").setAttribute("aria-disabled", String(!state.doc));
 }
 $("tab-papers").addEventListener("click", () => setSideTab("papers"));
-$("tab-toc").addEventListener("click", () => setSideTab("toc"));
+$("tab-toc").addEventListener("click", () => {
+  if (!state.doc) { toast("논문을 열면 목차를 볼 수 있어요"); return; }
+  setSideTab("toc");
+});
 
 // 파일 탐색기 탭 제거 후 호환용 최소 객체
 const baseName = (p) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;

@@ -20,6 +20,10 @@ const copies = [
   ["node_modules/pdfjs-dist/cmaps", `${out}/pdfjs/cmaps`],
   ["node_modules/pdfjs-dist/standard_fonts", `${out}/pdfjs/standard_fonts`],
   ["node_modules/pdfjs-dist/LICENSE", `${out}/pdfjs/LICENSE`],
+  // 설정 > 라이선스에서 보여 줄 원문
+  ["node_modules/katex/LICENSE", `${out}/katex/LICENSE`],
+  ["node_modules/mermaid/LICENSE", `${out}/mermaid/LICENSE`],
+  ["node_modules/@highlightjs/cdn-assets/LICENSE", `${out}/hljs/LICENSE`],
 ];
 
 for (const [from, to] of copies) {

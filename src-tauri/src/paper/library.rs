@@ -194,6 +194,11 @@ pub fn roadmap_suffix(lang: Lang) -> String {
     format!("{}.roadmap", lang.code())
 }
 
+/// File suffix of the saved paper anatomy (기출분석): `<lang>.anatomy`.
+pub fn anatomy_suffix(lang: Lang) -> String {
+    format!("{}.anatomy", lang.code())
+}
+
 /// Every suffix a paper can have on disk, for every language.
 fn all_suffixes() -> Vec<String> {
     let mut out: Vec<String> = ["doc", "meta", "style", "chats"].map(String::from).to_vec();
@@ -202,14 +207,15 @@ fn all_suffixes() -> Vec<String> {
         out.push(translation_suffix(Mode::Easy, lang));
         out.push(summary_suffix(lang));
         out.push(roadmap_suffix(lang));
+        out.push(anatomy_suffix(lang));
     }
     out
 }
 
 /// Last dot-segments a paper id may not end with, besides language codes: they are file
 /// suffixes, so `X.ja` with suffix `easy` would name the same file as `X` with `ja.easy`.
-const RESERVED_SEGMENTS: [&str; 7] = [
-    "doc", "meta", "style", "easy", "summary", "roadmap", "chats",
+const RESERVED_SEGMENTS: [&str; 8] = [
+    "doc", "meta", "style", "easy", "summary", "roadmap", "chats", "anatomy",
 ];
 
 fn valid_id(id: &str) -> bool {
@@ -425,7 +431,44 @@ impl Library {
             }
         }
         let _ = std::fs::remove_file(self.path(id, "style")?);
+        // 문단과 문장이 바뀌면 기출분석의 문장 번호도 어긋난다
+        for lang in Lang::ALL {
+            let _ = std::fs::remove_file(self.path(id, &anatomy_suffix(lang))?);
+        }
         Ok(())
+    }
+
+    /// 저장된 기출분석: 섹션 key → 분석. 읽을 수 없으면 빈 것.
+    pub fn anatomy(
+        &self,
+        id: &str,
+        lang: Lang,
+    ) -> HashMap<String, crate::paper::anatomy::SectionAnatomy> {
+        self.path(id, &anatomy_suffix(lang))
+            .ok()
+            .and_then(|p| std::fs::read(p).ok())
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
+    }
+
+    /// 섹션 하나의 분석을 더하거나 바꾼다.
+    pub fn set_anatomy_section(
+        &self,
+        id: &str,
+        lang: Lang,
+        section: &crate::paper::anatomy::SectionAnatomy,
+    ) -> Result<(), String> {
+        let _guard = self.write.lock().unwrap();
+        // 분석이 끝나기 전에 논문을 지웠으면 파일을 남기지 않는다
+        if !self.path(id, "doc")?.exists() {
+            return Ok(());
+        }
+        let mut all = self.anatomy(id, lang);
+        all.insert(section.key.clone(), section.clone());
+        write_atomic(
+            &self.path(id, &anatomy_suffix(lang))?,
+            &serde_json::to_vec(&all).unwrap(),
+        )
     }
 
     /// 원본 PDF: `<id>.pdf` (Graphite Paper에서 추가. PDF 보기 화면이 쓴다)
@@ -442,6 +485,35 @@ impl Library {
         std::fs::write(&tmp, bytes)
             .and_then(|()| std::fs::rename(&tmp, &path))
             .map_err(|_| "Couldn't save the paper".to_string())
+    }
+
+    fn notebook_path(&self) -> PathBuf {
+        self.root.join("notebook.json")
+    }
+
+    /// 기출 노트 (`notebook.json`): 직접 담은 문장과 공통점 분석
+    pub fn notebook(&self) -> crate::paper::notebook::Notebook {
+        std::fs::read(self.notebook_path())
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn set_notebook(&self, nb: &crate::paper::notebook::Notebook) -> Result<(), String> {
+        let _guard = self.write.lock().unwrap();
+        write_atomic(&self.notebook_path(), &serde_json::to_vec(nb).unwrap())
+    }
+
+    /// 노트를 읽고 고쳐 쓴다 (다른 쓰기와 겹치지 않게 잠근 채로)
+    pub fn update_notebook(
+        &self,
+        f: impl FnOnce(&mut crate::paper::notebook::Notebook),
+    ) -> Result<crate::paper::notebook::Notebook, String> {
+        let _guard = self.write.lock().unwrap();
+        let mut nb = self.notebook();
+        f(&mut nb);
+        write_atomic(&self.notebook_path(), &serde_json::to_vec(&nb).unwrap())?;
+        Ok(nb)
     }
 
     fn folders_path(&self) -> PathBuf {

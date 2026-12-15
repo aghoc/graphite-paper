@@ -30,7 +30,7 @@
 
 [Graphite](https://github.com/aghoc/graphite)의 화면과 디자인을 바탕으로 논문 읽기 기능을 더한 macOS·Windows 데스크톱 앱입니다. PDF 원본 레이아웃을 그대로 보면서 오른쪽 사이드 뷰에서 문장 단위로 연결된 번역과 AI 질문을 함께 쓸 수 있습니다.
 
-번역과 질문은 컴퓨터에 로그인해 둔 **Claude Code**, **Codex CLI**, **Gemini CLI**를 불러 처리하므로 기존 AI 구독이 있다면 API 키 없이 바로 시작할 수 있습니다. 필요하면 Anthropic, OpenAI, Google Gemini, DeepSeek, OpenRouter, Ollama 등 API도 연결할 수 있습니다.
+번역과 질문은 컴퓨터에 로그인해 둔 **Claude Code**, **Codex CLI**, **Gemini CLI**를 불러 처리하므로 기존 AI 구독이 있다면 API 키 없이 바로 시작할 수 있습니다. CLI가 처음이라면 [구독 연결 가이드](docs/CLI-GUIDE.md)를 따라 해 보세요.
 
 ## 다운로드
 
@@ -81,11 +81,11 @@
 - **읽기 로드맵**: 지금 읽는 논문의 앞뒤로 함께 읽을 선행·후속 논문을 정리해 줍니다.
 - **서재 관리**: 폴더를 만들어 드래그 앤 드롭으로 논문을 분류하고 읽음 상태를 관리합니다.
 
-### 다양한 AI 모델과 자동 백업
+### 구독 CLI 연결과 자동 백업
 - **로컬 CLI (구독 활용)**: Claude Code, Codex CLI, Gemini CLI
-- **API & 로컬 서버**: Anthropic API, OpenAI, Google Gemini, DeepSeek, OpenRouter, OpenGateway, Ollama(로컬), 커스텀 OpenAI 호환 서버
+- **연결 가이드**: 모델 연결 창의 '처음이세요? 연결 가이드'에서 설치·로그인 순서와, 내 AI에게 물어볼 프롬프트를 볼 수 있습니다.
 - **자동 전환 백업**: 주 모델이 사용 한도에 걸리면 설정해 둔 백업 모델로 자동 전환합니다.
-- **로컬 키 보관**: 입력한 API 키는 컴퓨터의 사용자 전용 파일(`keys.json`)에만 저장되며 웹뷰로 전달되지 않습니다.
+- **계정 정보 보관 없음**: 로그인은 각 CLI가 내 컴퓨터에서 처리하며, 앱은 API 키나 계정 정보를 받지 않습니다.
 
 ## 단축키
 

@@ -25,6 +25,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 mod paper;
+mod update;
 
 const MD_EXTS: &[&str] = &["md", "markdown", "mdown", "mkd", "mkdn", "txt"];
 const PAPER_EXTS: &[&str] = &["pdf"];
@@ -533,6 +534,9 @@ pub fn run() {
             is_paper,
             close_markdown,
             paper::commands::languages,
+            update::app_version,
+            update::check_update,
+            update::open_release,
             paper::commands::library_list,
             paper::commands::library_get,
             paper::commands::library_remove,
@@ -568,6 +572,13 @@ pub fn run() {
             paper::commands::ask_claude,
             paper::commands::explain_figure,
             paper::commands::summarize_paper,
+            paper::commands::anatomy_overview,
+            paper::commands::anatomy_analyze,
+            paper::commands::anatomy_cancel,
+            paper::commands::notebook_overview,
+            paper::commands::notebook_add_pick,
+            paper::commands::notebook_remove,
+            paper::commands::notebook_insight,
             render_markdown,
             save_file,
             set_guard,

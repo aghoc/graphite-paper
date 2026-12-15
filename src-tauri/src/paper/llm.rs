@@ -131,7 +131,19 @@ fn default_preset() -> String {
     "openai".into()
 }
 
+/// 구독 CLI 슬롯. API 연결은 더 이상 지원하지 않는다.
+pub const CLI_SLOTS: [&str; 3] = ["claude-code", "codex", "gemini-cli"];
+
 impl Settings {
+    /// API 연결을 쓰던 예전 설정은 Claude Code로 돌려놓고, 백업에서도 API 슬롯을 뺀다.
+    pub fn cli_only(mut self) -> Self {
+        if matches!(self.provider, Provider::Anthropic | Provider::Openai) {
+            self.provider = Provider::ClaudeCode;
+        }
+        self.backups.retain(|b| CLI_SLOTS.contains(&b.as_str()));
+        self
+    }
+
     /// Key and model slot of the current choice: `claude-code`, `codex`, `anthropic`, or
     /// `openai:<preset>`.
     pub fn slot(&self) -> String {
@@ -146,22 +158,15 @@ impl Settings {
 
     /// These settings with `slot` chosen instead, or `None` for a slot that doesn't exist.
     pub fn with_slot(&self, slot: &str) -> Option<Settings> {
-        let (provider, preset) = match slot {
-            "claude-code" => (Provider::ClaudeCode, None),
-            "codex" => (Provider::Codex, None),
-            "gemini-cli" => (Provider::GeminiCli, None),
-            "anthropic" => (Provider::Anthropic, None),
-            _ => {
-                let preset = slot.strip_prefix("openai:")?;
-                PRESETS.iter().find(|p| p.id == preset)?;
-                (Provider::Openai, Some(preset))
-            }
+        let provider = match slot {
+            "claude-code" => Provider::ClaudeCode,
+            "codex" => Provider::Codex,
+            "gemini-cli" => Provider::GeminiCli,
+            // API 연결(anthropic, openai:*)은 지원하지 않는다. 구독 CLI만 쓴다.
+            _ => return None,
         };
         let mut s = self.clone();
         s.provider = provider;
-        if let Some(p) = preset {
-            s.preset = p.to_string();
-        }
         Some(s)
     }
 
@@ -308,12 +313,14 @@ impl Store {
     pub fn settings(&self) -> Settings {
         std::fs::read(&self.settings_path)
             .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
+            .and_then(|b| serde_json::from_slice::<Settings>(&b).ok())
             .unwrap_or_default()
+            .cli_only()
     }
 
     pub fn save_settings(&self, s: &Settings) -> Result<(), String> {
-        write_private(&self.settings_path, &serde_json::to_vec_pretty(s).unwrap())
+        let s = s.clone().cli_only();
+        write_private(&self.settings_path, &serde_json::to_vec_pretty(&s).unwrap())
             .map_err(|_| "Couldn't save the model settings".to_string())
     }
 
@@ -474,7 +481,7 @@ pub struct Backup {
 }
 
 const CODEX_MISSING: &str = "Couldn't find the Codex CLI. Install Codex or the ChatGPT app, or pick another model in Model settings";
-const GEMINI_MISSING: &str = "Couldn't find the Gemini CLI. Install `@google/gemini-cli` or pick Google Gemini API in Model settings";
+const GEMINI_MISSING: &str = "Couldn't find the Gemini CLI. Install `@google/gemini-cli` or pick another model in Model settings";
 const NO_KEY: &str = "Add an API key in Model settings";
 const NO_MODEL: &str = "Pick a model in Model settings";
 const BAD_URL: &str = "Add the API address in Model settings. It must start with https:// (plain http:// only for this computer or without a key)";
@@ -693,13 +700,7 @@ fn slot_problem_and_path(s: &Settings, store: &Store) -> (Option<Problem>, Optio
 
 /// Checks every known provider slot once so the Model settings sidebar can show live badges.
 pub fn overview(s: &Settings, store: &Store) -> HashMap<String, SlotOverview> {
-    let mut slots: Vec<String> = ["claude-code", "codex", "gemini-cli", "anthropic"]
-        .into_iter()
-        .map(String::from)
-        .collect();
-    for p in PRESETS {
-        slots.push(format!("openai:{}", p.id));
-    }
+    let slots: Vec<String> = CLI_SLOTS.into_iter().map(String::from).collect();
     let mut out = HashMap::with_capacity(slots.len());
     for slot in slots {
         if let Some(sub) = s.with_slot(&slot) {

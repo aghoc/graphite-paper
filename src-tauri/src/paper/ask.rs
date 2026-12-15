@@ -262,7 +262,7 @@ fn recent(history: &[Turn]) -> Vec<Turn> {
 }
 
 /// Replaces `⟦M<n>⟧` placeholders with `$tex$`. Unknown indexes are left as they are.
-fn restore_math(text: &str, math: &[String]) -> String {
+pub(crate) fn restore_math(text: &str, math: &[String]) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(start) = rest.find("⟦M") {
