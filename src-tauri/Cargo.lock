@@ -1637,7 +1637,7 @@ dependencies = [
 
 [[package]]
 name = "graphite-paper"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "comrak",
