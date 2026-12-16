@@ -9,14 +9,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/aghoc/graphite-paper/raw/main/downloads/Graphite-Paper-macOS.dmg">
+  <a href="https://github.com/aghoc/graphite-paper/releases/latest/download/Graphite-Paper-macOS.dmg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/btn-download-macos-dark.svg">
       <img alt="macOS 다운로드 (.dmg)" src="docs/assets/btn-download-macos-light.svg" height="40">
     </picture>
   </a>
   &nbsp;
-  <a href="https://github.com/aghoc/graphite-paper/raw/main/downloads/Graphite-Paper-Windows.zip">
+  <a href="https://github.com/aghoc/graphite-paper/releases/latest/download/Graphite-Paper-Windows.zip">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/btn-download-windows-dark.svg">
       <img alt="Windows 다운로드 (.zip)" src="docs/assets/btn-download-windows-light.svg" height="40">
@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <sub>macOS (Apple Silicon) · Windows (64-bit 포터블) · <a href="https://github.com/aghoc/graphite-paper/releases">릴리스 목록</a> · <a href="downloads/CHECKSUMS.txt">SHA-256</a></sub>
+  <sub>macOS (Apple Silicon) · Windows (64-bit 포터블) · <a href="https://github.com/aghoc/graphite-paper/releases">릴리스 목록</a> · <a href="https://github.com/aghoc/graphite-paper/releases/latest/download/CHECKSUMS.txt">SHA-256</a></sub>
 </p>
 
 <p align="center">

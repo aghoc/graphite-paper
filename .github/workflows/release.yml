@@ -1,0 +1,168 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "릴리스 태그 (비워두면 tauri.conf.json 버전 사용, 예: v0.2.0)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: Build macOS (Apple Silicon)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies and vendor assets
+        run: npm ci
+
+      - name: Build macOS DMG
+        run: >
+          npx tauri build --bundles dmg
+          --config '{"bundle":{"macOS":{"signingIdentity":"-","hardenedRuntime":false}}}'
+
+      - name: Verify DMG signature and stage artifact
+        run: |
+          set -euo pipefail
+          MAC_DMG="$(find src-tauri/target/release/bundle/dmg -maxdepth 1 -name '*.dmg' | head -n 1)"
+          test -n "$MAC_DMG"
+
+          MOUNT_DIR="$(mktemp -d)"
+          cleanup() {
+            hdiutil detach "$MOUNT_DIR" >/dev/null 2>&1 || true
+            rmdir "$MOUNT_DIR" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          hdiutil attach "$MAC_DMG" -readonly -nobrowse -mountpoint "$MOUNT_DIR" >/dev/null
+          VERIFY_APP="$MOUNT_DIR/Graphite Paper.app"
+          test -d "$VERIFY_APP"
+          test "$(lipo -archs "$VERIFY_APP/Contents/MacOS/graphite-paper")" = "arm64"
+          codesign --verify --deep --strict "$VERIFY_APP"
+          cleanup
+          trap - EXIT
+
+          mkdir -p dist
+          cp "$MAC_DMG" dist/Graphite-Paper-macOS.dmg
+          ls -lh dist/Graphite-Paper-macOS.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: dist/Graphite-Paper-macOS.dmg
+          if-no-files-found: error
+
+  build-windows:
+    name: Build Windows (x64 portable)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies and vendor assets
+        run: npm ci
+
+      - name: Build Windows portable EXE
+        run: npx tauri build --no-bundle
+
+      - name: Package Windows ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = "src-tauri/target/release/graphite-paper.exe"
+          if (!(Test-Path $exe)) { throw "Built exe not found: $exe" }
+          New-Item -ItemType Directory -Force -Path "stage", "dist" | Out-Null
+          Copy-Item $exe "stage/Graphite Paper.exe"
+          Compress-Archive -Path "stage/Graphite Paper.exe" -DestinationPath "dist/Graphite-Paper-Windows.zip" -Force
+          Get-Item "dist/Graphite-Paper-Windows.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-zip
+          path: dist/Graphite-Paper-Windows.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate CHECKSUMS.txt and upload release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${INPUT_TAG}" ]; then
+            TAG="${INPUT_TAG}"
+          else
+            VERSION="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+            TAG="v${VERSION}"
+          fi
+          echo "Target release tag: $TAG"
+
+          BUILD_DATE="$(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')"
+          (
+            cd dist
+            {
+              echo "Graphite Paper ${TAG}"
+              echo "Built: ${BUILD_DATE}"
+              echo ""
+              sha256sum Graphite-Paper-macOS.dmg Graphite-Paper-Windows.zip
+            } > CHECKSUMS.txt
+          )
+          cat dist/CHECKSUMS.txt
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              dist/Graphite-Paper-macOS.dmg \
+              dist/Graphite-Paper-Windows.zip \
+              dist/CHECKSUMS.txt \
+              --clobber
+          else
+            gh release create "$TAG" \
+              dist/Graphite-Paper-macOS.dmg \
+              dist/Graphite-Paper-Windows.zip \
+              dist/CHECKSUMS.txt \
+              --title "Graphite Paper ${TAG#v}" \
+              --generate-notes
+          fi
