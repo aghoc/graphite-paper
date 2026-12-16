@@ -25,7 +25,11 @@ cd "$ROOT"
 
 if [ "$SKIP_BUILD" -eq 0 ]; then
   echo "▸ macOS 설치 파일(.dmg) 빌드 중…"
-  APPLE_SIGNING_IDENTITY="${APPLE_SIGNING_IDENTITY:--}" npx tauri build --bundles dmg
+  if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
+    npx tauri build --bundles dmg
+  else
+    npx tauri build --bundles dmg --config '{"bundle":{"macOS":{"signingIdentity":"-","hardenedRuntime":false}}}'
+  fi
 
   echo "▸ Windows 포터블(.zip) 빌드 중…"
   bash "$ROOT/scripts/build-win.sh"
@@ -54,10 +58,19 @@ fi
 
 if [ -n "$MAC_DMG" ]; then
   echo "▸ macOS 디스크 이미지 서명 검증 중…"
+  LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
   VERIFY_MOUNT="$(mktemp -d "${TMPDIR:-/tmp}/graphite-paper-dmg.XXXXXX")"
   cleanup_mount() {
+    "$LSREGISTER" -u "$VERIFY_MOUNT/Graphite Paper.app" >/dev/null 2>&1 || true
     hdiutil detach "$VERIFY_MOUNT" >/dev/null 2>&1 || true
     rmdir "$VERIFY_MOUNT" 2>/dev/null || true
+    # DMG 마운트 해제 시 같은 번들 ID의 applicationUnregistered가 브로드캐스트되므로
+    # /Applications에 설치된 앱을 다시 등록해 응용 프로그램 목록에서 사라지지 않게 유지한다.
+    "$LSREGISTER" -u "$ROOT/src-tauri/target/release/bundle/macos/Graphite Paper.app" >/dev/null 2>&1 || true
+    if [ -d "/Applications/Graphite Paper.app" ]; then
+      "$LSREGISTER" -f -R "/Applications/Graphite Paper.app" >/dev/null 2>&1 || true
+      mdimport "/Applications/Graphite Paper.app" >/dev/null 2>&1 || true
+    fi
   }
   trap cleanup_mount EXIT
   hdiutil attach "$MAC_DMG" -readonly -nobrowse -mountpoint "$VERIFY_MOUNT" >/dev/null

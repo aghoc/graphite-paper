@@ -1,5 +1,5 @@
-// 설정 대화상자: 일반(테마·언어) · 모델 연결 · 오픈소스 라이선스.
-// 전역 store, applyTheme, themePref(main.js), modelDialog, guide, P(paper.js)를 쓴다.
+// 설정 대화상자: 일반(색 스타일·화면 테마·버전·언어) · 모델 연결 · 오픈소스 라이선스.
+// 전역 store, refreshAppearance, themePref, stylePref(main.js), modelDialog, guide, P(paper.js)를 쓴다.
 (function () {
   const $ = (id) => document.getElementById(id);
   const dlg = $("settings-dialog");
@@ -19,6 +19,35 @@
     { name: "AI 서비스 로고", role: "모델 연결 화면의 Claude, Codex(OpenAI), Gemini 표시", license: "각 회사의 상표", note: "연결할 수 있는 서비스를 알리는 용도로만 써요. 각 회사와 제휴하거나 보증을 받은 것이 아니에요." },
   ];
 
+  // ── 일반: 색 스타일 ──
+  function syncStyle() {
+    const cur = stylePref();
+    document.querySelectorAll("#set-style [data-style-pref]").forEach((b) => {
+      const on = b.dataset.stylePref === cur;
+      b.setAttribute("aria-checked", String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+  }
+  function pickStyle(val) {
+    store.set("stylePref", val);
+    refreshAppearance();
+    syncStyle();
+  }
+  $("set-style").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-style-pref]");
+    if (b) pickStyle(b.dataset.stylePref);
+  });
+  $("set-style").addEventListener("keydown", (e) => {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+    const items = [...document.querySelectorAll("#set-style [data-style-pref]")];
+    const i = items.indexOf(e.target.closest("[data-style-pref]"));
+    if (i < 0) return;
+    e.preventDefault();
+    const next = items[(i + (e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1) + items.length) % items.length];
+    pickStyle(next.dataset.stylePref);
+    next.focus();
+  });
+
   // ── 일반: 테마 ──
   function syncTheme() {
     const cur = themePref();
@@ -29,7 +58,7 @@
     const b = e.target.closest("[data-theme-pref]");
     if (!b) return;
     store.set("themePref", b.dataset.themePref);
-    applyTheme();
+    refreshAppearance();
     syncTheme();
   });
 
@@ -92,6 +121,7 @@
     if (name === "license" && !$("license-list").children.length) renderLicenses();
   }
   function open(name = "general") {
+    syncStyle();
     syncTheme();
     dlg.hidden = false;
     pane(name);

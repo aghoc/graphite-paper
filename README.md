@@ -1,133 +1,123 @@
 <p align="center">
-  <img src="src-tauri/icons/128x128@2x.png" width="112" height="112" alt="Graphite Paper 로고">
+  <img src="src-tauri/icons/128x128@2x.png" width="96" height="96" alt="Graphite Paper 로고">
 </p>
 
 <h1 align="center">Graphite Paper</h1>
 
 <p align="center">
-  원본 PDF를 보면서 문장 단위 번역, 그림·수식 설명, AI 질문을 한 화면에서 다루는 macOS·Windows 논문 리더
+  PDF 원본 옆에서 문장별 번역, 그림 설명, AI 질문을 한 화면에 두고 읽는 논문 리더
 </p>
 
 <p align="center">
-  <a href="https://github.com/aghoc/graphite-paper/raw/main/downloads/Graphite-Paper-Windows.zip">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/btn-download-windows-dark.svg">
-      <img alt="Windows 다운로드 (.zip)" src="docs/assets/btn-download-windows-light.svg" height="40">
-    </picture>
-  </a>
-  &nbsp;
   <a href="https://github.com/aghoc/graphite-paper/raw/main/downloads/Graphite-Paper-macOS.dmg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/btn-download-macos-dark.svg">
       <img alt="macOS 다운로드 (.dmg)" src="docs/assets/btn-download-macos-light.svg" height="40">
     </picture>
   </a>
-</p>
-
-<p align="center">
-  <img src="docs/assets/demo.gif" alt="Graphite Paper 데모" width="840">
-</p>
-
-[Graphite](https://github.com/aghoc/graphite)의 화면과 디자인을 바탕으로 논문 읽기 기능을 더한 macOS·Windows 데스크톱 앱입니다. PDF 원본 레이아웃을 그대로 보면서 오른쪽 사이드 뷰에서 문장 단위로 연결된 번역과 AI 질문을 함께 쓸 수 있습니다.
-
-번역과 질문은 컴퓨터에 로그인해 둔 **Claude Code**, **Codex CLI**, **Gemini CLI**를 불러 처리하므로 기존 AI 구독이 있다면 API 키 없이 바로 시작할 수 있습니다. CLI가 처음이라면 [구독 연결 가이드](docs/CLI-GUIDE.md)를 따라 해 보세요.
-
-## 다운로드
-
-아래 버튼을 누르면 최신 파일이 바로 내려받아집니다. ([SHA-256 체크섬](downloads/CHECKSUMS.txt))
-
-<p>
+  &nbsp;
   <a href="https://github.com/aghoc/graphite-paper/raw/main/downloads/Graphite-Paper-Windows.zip">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/btn-download-windows-dark.svg">
       <img alt="Windows 다운로드 (.zip)" src="docs/assets/btn-download-windows-light.svg" height="40">
     </picture>
   </a>
-  &nbsp;
-  <a href="https://github.com/aghoc/graphite-paper/raw/main/downloads/Graphite-Paper-macOS.dmg">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/btn-download-macos-dark.svg">
-      <img alt="macOS 다운로드 (.dmg)" src="docs/assets/btn-download-macos-light.svg" height="40">
-    </picture>
-  </a>
 </p>
 
-- **Windows**: 64-bit (`x64`) 포터블 — 압축을 풀고 `Graphite Paper.exe`를 바로 실행하세요 (설치 불필요)
-- **macOS**: Apple Silicon (`arm64`) 디스크 이미지
+<p align="center">
+  <sub>macOS (Apple Silicon) · Windows (64-bit 포터블) · <a href="https://github.com/aghoc/graphite-paper/releases">릴리스 목록</a> · <a href="downloads/CHECKSUMS.txt">SHA-256</a></sub>
+</p>
 
-> **처음 실행 시 보안 경고가 뜰 때**  
-> 별도 코드 서명이 없는 개인 프로젝트 앱이라 처음 열 때 OS 경고가 뜰 수 있습니다.
-> - **Windows**: "Windows의 PC 보호" 창에서 **추가 정보 → 실행**을 누르세요.
-> - **macOS**: "확인되지 않은 개발자" 경고가 뜨면 **시스템 설정 → 개인정보 보호 및 보안**에서 **확인 없이 열기**를 누르거나, 터미널에서 `xattr -cr "/Applications/Graphite Paper.app"`을 실행하세요.
+<p align="center">
+  <img src="docs/demos/translate.png" alt="원본 PDF와 문장 단위로 짝지어진 한국어 번역" width="840">
+</p>
 
-## 주요 기능
+논문을 읽을 때 PDF 뷰어, 번역기, AI 창을 오가는 번거로움을 줄이려고 만든 macOS·Windows 앱이에요. 2단 편집이나 수식이 많은 PDF도 원본 그대로 띄워 두고, 오른쪽 패널에서 문장마다 짝지어진 한국어 번역과 질문을 함께 봐요.
 
-### 원본 PDF와 문장 단위 번역
-- **원본 그대로 읽기**: `pdf.js`로 2단 편집·수식·표·그림이 담긴 원본 PDF를 그대로 표시합니다. 확대·축소, 폭 맞춤, PDF 목차, 내부 인용 링크 이동과 이전 위치로 돌아가기를 지원합니다.
-- **문장 단위 연결**: PDF 본문과 오른쪽 번역 탭이 문장마다 짝지어집니다. 한쪽 문장을 가리키거나 누르면 짝 문장이 함께 강조되고, PDF를 스크롤하면 번역도 현재 문장을 따라옵니다.
-- **7개 언어 번역**: 한국어, 일본어, 중국어(간체), 스페인어, 프랑스어, 독일어, 포르투갈어를 지원합니다.
+컴퓨터에 로그인해 둔 **Claude Code**, **Codex**, **Gemini CLI**를 그대로 연결해 쓰기 때문에 따로 API 키를 발급받지 않아도 돼요. CLI가 처음이라면 [구독 연결 가이드](docs/CLI-GUIDE.md)를 보고 10분 안에 설정할 수 있어요.
 
-### 그림·표·수식 AI 설명
-- **자동 감지 및 영역 선택**: PDF 안의 그림·표 위에 마우스를 올리면 설명 버튼과 이미지 복사가 뜨며(`E` 키로 바로 실행), 툴바의 영역 선택 도구로 원하는 그림·표·수식을 직접 드래그해 고를 수도 있습니다.
-- **맞춤 풀이 & 이어서 질문**: 선택한 영역에 대해 그림 설명, 핵심 요약, 수식·기호 풀이, 직접 질문을 실행하고 플로팅 카드에서 대화를 이어갈 수 있습니다.
+<details>
+<summary>처음 실행할 때 보안 경고가 뜬다면</summary>
 
-### 구절 선택 & 논문 질문·요약
-- **말풍선 번역·질문**: PDF 본문에서 문장이나 단어를 선택하면 바로 번역, 쉬운 설명, 구절 질문을 실행할 수 있습니다.
-- **질문 탭과 기록**: 논문 전체 요약, 현재 문단 쉬운 설명, 앞선 맥락을 기억하는 연속 대화를 지원하며 논문별 질문 기록을 저장합니다.
+개인 프로젝트로 배포하는 앱이라 처음 열 때 OS 경고가 뜰 수 있어요.
 
-### 논문 탐색 · 읽기 로드맵 · 서재
-- **간편한 열기**: PDF 파일(`⌘O`, 드래그 앤 드롭, Finder "다음으로 열기")이나 arXiv 번호·논문 링크·DOI(`⌘L`)로 논문을 엽니다. 마크다운 문서 보기와 편집도 함께 지원합니다.
-- **AI 논문 찾기 & arXiv 검색**: 자연어로 읽고 싶은 주제를 물어 논문을 추천받거나 arXiv를 직접 검색해 바로 서재에 담습니다.
-- **읽기 로드맵**: 지금 읽는 논문의 앞뒤로 함께 읽을 선행·후속 논문을 정리해 줍니다.
-- **서재 관리**: 폴더를 만들어 드래그 앤 드롭으로 논문을 분류하고 읽음 상태를 관리합니다.
+- **macOS**: "확인되지 않은 개발자" 경고가 뜨면 **시스템 설정 → 개인정보 보호 및 보안**에서 **확인 없이 열기**를 누르거나, 터미널에서 아래 명령을 실행하세요.
+  ```bash
+  xattr -cr "/Applications/Graphite Paper.app"
+  ```
+- **Windows**: 압축을 푼 뒤 `Graphite Paper.exe`를 실행하고, "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누르세요.
 
-### 구독 CLI 연결과 자동 백업
-- **로컬 CLI (구독 활용)**: Claude Code, Codex CLI, Gemini CLI
-- **연결 가이드**: 모델 연결 창의 '처음이세요? 연결 가이드'에서 설치·로그인 순서와, 내 AI에게 물어볼 프롬프트를 볼 수 있습니다.
-- **자동 전환 백업**: 주 모델이 사용 한도에 걸리면 설정해 둔 백업 모델로 자동 전환합니다.
-- **계정 정보 보관 없음**: 로그인은 각 CLI가 내 컴퓨터에서 처리하며, 앱은 API 키나 계정 정보를 받지 않습니다.
+</details>
+
+---
+
+### 그림·표에 커서를 올리면 바로 설명
+
+PDF 안의 그림과 표를 자동으로 감지해요. 커서를 올리고 `E` 키를 누르거나 원하는 영역을 드래그하면, 그림 설명·핵심 요약·수식 풀이를 플로팅 카드로 띄우고 그 자리에서 이어서 질문할 수 있어요.
+
+<p align="center">
+  <img src="docs/demos/figure.png" alt="PDF 그림 호버 후 플로팅 카드로 설명 보기" width="840">
+</p>
+
+### 막히는 구절만 긁어서 질문
+
+본문에서 이해가 안 되는 문장이나 용어를 드래그하면 바로 말풍선이 떠요. 원문 문맥을 함께 넘겨 쉬운 설명을 듣거나, 앞선 대화를 기억하는 질문 탭에서 꼬리 질문을 이어갈 수 있어요.
+
+<p align="center">
+  <img src="docs/demos/ask.png" alt="구절 드래그 선택 후 쉬운 설명 질문하기" width="840">
+</p>
+
+### 읽을 논문 찾기부터 서재 정리까지
+
+찾고 싶은 주제를 말하면 AI가 관련 논문을 추려 주고, 마음에 드는 논문은 클릭 한 번으로 서재에 담겨요. PDF 파일이나 arXiv 번호·DOI·링크(`⌘L`)로도 바로 열 수 있고, 폴더별로 드래그해 정리해요.
+
+<p align="center">
+  <img src="docs/demos/find.png" alt="AI로 논문 찾고 서재에 담기" width="840">
+</p>
+
+---
+
+## 그 밖에 들어 있는 것들
+
+- **기출분석 & 기출 노트** — 논문의 초록·서론 같은 섹션을 6가지 역할(배경·공백·목적·방법·결과·의의)로 나눠 색으로 표시하고, 여러 논문의 전개와 표현을 모아 비교해요. 사용량이 저절로 나가지 않도록 **분석하기**를 눌렀을 때만 실행돼요.
+- **읽기 로드맵 & arXiv 검색** — 지금 읽는 논문 앞뒤로 함께 읽을 선행·후속 논문을 정리해 주고, arXiv 검색과 마크다운 문서 보기·편집도 함께 쓸 수 있어요.
+- **자동 백업 & 로컬 로그인** — 주 모델이 사용 한도에 걸리면 설정해 둔 다른 CLI로 자동 전환해요. 로그인 정보는 각 CLI가 내 컴퓨터에만 보관하고, 앱은 계정 정보나 키를 받지 않아요.
+- **테마 & 스타일** — 설정에서 무채색 기반의 **그라파이트**와 파란 포인트의 **블루** 스타일, 라이트·다크 모드를 고를 수 있어요.
 
 ## 단축키
 
-Windows에서는 `⌘` 대신 `Ctrl` 키를 사용합니다.
+Windows에서는 `⌘` 대신 `Ctrl`을 써요.
 
 | 단축키 | 동작 |
 | --- | --- |
 | `⌘O` | PDF 또는 마크다운 파일 열기 |
 | `⌘L` | arXiv 번호·논문 링크·DOI로 열기 |
-| `⌘J` | 오른쪽 사이드 뷰(번역·질문) 열기/닫기 |
+| `⌘J` | 오른쪽 사이드 뷰(번역·질문·분석) 열기/닫기 |
 | `⌘F` | 문서에서 찾기 |
 | `⌘\` | 왼쪽 사이드바(서재·목차) 열기/닫기 |
 | `⌘+` / `⌘−` / `⌘0` | PDF 확대·축소·폭 맞춤 (마크다운에서는 글자 크기) |
 | `E` | 마우스를 올린 그림·표 바로 설명 |
 | `⌘E` / `⌘S` | 마크다운 원문 편집 전환 / 저장 |
 
-## 개발 및 설치
+## 직접 빌드하기
 
-macOS에서 Node.js, Rust(1.85 이상), Xcode Command Line Tools가 필요합니다.
+Node.js, Rust(1.85 이상), Xcode Command Line Tools(macOS)가 필요해요.
 
 ```bash
 npm install
 npm run dev
 ```
 
-테스트는 `src-tauri`에서 실행합니다.
-
 ```bash
-cd src-tauri
-cargo test
+cd src-tauri && cargo test    # Rust 테스트
+npm run build                 # 현재 OS용 설치 파일 빌드
+npm run update                # macOS .app 빌드 후 /Applications 교체
+npm run build:win             # macOS에서 Windows x64 포터블(.zip) 크로스 컴파일
+npm run publish:downloads     # macOS(.dmg) + Windows(.zip) 빌드 후 downloads/ 배포
 ```
 
-앱 번들 빌드 및 배포:
-
-```bash
-npm run build              # 현재 OS용 설치 파일 빌드 (macOS: .app/.dmg, Windows: .exe/.msi)
-npm run build:win          # macOS에서 Windows 64-bit 포터블(.zip) 크로스 컴파일
-npm run publish:downloads  # macOS(.dmg) + Windows 포터블(.zip) 빌드 후 downloads/에 커밋·푸시
-npm run update             # macOS 릴리스 .app 빌드 후 /Applications/Graphite Paper.app 교체
-```
-
-macOS에서 `build:win`을 처음 실행할 때는 크로스 컴파일 도구를 한 번 설치해야 합니다.
+<details>
+<summary>macOS에서 Windows 크로스 컴파일 최초 설정</summary>
 
 ```bash
 rustup target add x86_64-pc-windows-msvc
@@ -135,13 +125,20 @@ brew install llvm lld
 cargo install --locked cargo-xwin
 ```
 
-구현 상세와 구조는 [docs/PLAN.md](docs/PLAN.md)에서 확인할 수 있습니다.
+</details>
+
+구현 구조는 [docs/PLAN.md](docs/PLAN.md), 릴리스 절차는 [docs/RELEASING.md](docs/RELEASING.md)에 정리해 두었어요.
 
 ## 라이선스
 
-Graphite Paper 코드는 [MIT 라이선스](LICENSE)를 따릅니다. 논문 처리 코드의 일부는 [OpenPaper](https://github.com/sionic-ai/openpaper)(MIT, Sionic AI)에서 가져와 고쳐 씁니다. [저작권 안내](licenses/openpaper/NOTICE.md)
+Graphite Paper는 [MIT 라이선스](LICENSE)를 따라요. 논문 처리 코드의 일부는 [OpenPaper](https://github.com/sionic-ai/openpaper)(MIT, Sionic AI)에서 가져와 고쳐 쓰고 있어요([저작권 안내](licenses/openpaper/NOTICE.md)).
 
-| 라이브러리·글꼴 | 용도 | 라이선스 |
+본문과 화면 이모지에는 토스팀의 [토스페이스(Tossface)](https://github.com/toss/tossface) v1.6.1 원본 WOFF2 파일을 수정 없이 포함하고 있어요([저작권 안내](licenses/tossface/NOTICE.md) · [라이선스 전문](licenses/tossface/LICENSE)).
+
+<details>
+<summary>사용한 오픈소스 라이브러리·글꼴</summary>
+
+| 이름 | 용도 | 라이선스 |
 | --- | --- | --- |
 | [Tauri](https://tauri.app) | 데스크톱 앱 프레임워크 | MIT / Apache-2.0 |
 | [comrak](https://github.com/kivikakk/comrak) | 마크다운 렌더링 | BSD-2-Clause |
@@ -153,4 +150,4 @@ Graphite Paper 코드는 [MIT 라이선스](LICENSE)를 따릅니다. 논문 처
 | [Pretendard](https://github.com/orioncactus/pretendard) | 본문 글꼴 | SIL OFL 1.1 |
 | [토스페이스](https://github.com/toss/tossface) v1.6.1 | 이모지 글꼴 | [토스페이스 라이선스](licenses/tossface/LICENSE) |
 
-본문과 목차에는 토스팀에서 제공한 토스페이스를 사용합니다. 공식 v1.6.1의 WOFF2 파일을 고치지 않고 넣으며, 빌드할 때 저작권 안내와 라이선스 전문을 앱에 포함합니다. 토스페이스 자체를 판매하거나 허락 없이 수정본을 만들 수 없습니다. [저작권 안내](licenses/tossface/NOTICE.md) · [라이선스 전문](licenses/tossface/LICENSE)
+</details>

@@ -83,7 +83,23 @@ function toast(msg) {
 const themePref = () => { const v = store.get("themePref", "system"); return v === "light" || v === "dark" ? v : "system"; };
 const isDark = () => themePref() === "dark" || (themePref() === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
 // ui.css의 다크 토큰은 <html data-theme="dark">로 켠다
-const applyTheme = () => (document.documentElement.dataset.theme = isDark() ? "dark" : "light");
+// 색 스타일(appearance): 설정에서 Codex(무채색 + 하늘색) / 토스(파랑)를 고른다. 기본은 Codex
+const stylePref = () => (store.get("stylePref", "codex") === "toss" ? "toss" : "codex");
+const applyTheme = () => {
+  const theme = isDark() ? "dark" : "light";
+  const style = stylePref();
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.style = style;
+  const gdoc = $("guide-frame")?.contentDocument;
+  if (gdoc?.body?.classList.contains("tc")) {
+    gdoc.body.dataset.theme = theme;
+    gdoc.body.dataset.style = style;
+  }
+};
+const refreshAppearance = () => {
+  applyTheme();
+  if (state.doc && content.querySelector(".mermaid-block")) showHtml(state.html, { keepScroll: true });
+};
 applyTheme();
 const isAbsPath = (p) => p.startsWith("/") || /^[a-zA-Z]:[\\/]/.test(p) || p.startsWith("\\\\");
 
@@ -275,9 +291,13 @@ async function renderMermaid(seq) {
   await loadScript("vendor/mermaid/mermaid.min.js");
   if (seq !== state.renderSeq) return;
   const m = window.mermaid;
-  // 다이어그램을 파랑 테두리·연한 면·회색 선으로 맞춘다 (값은 ui.css 토큰에서 읽음)
+  // 다이어그램 색을 현재 스타일(Codex·토스)과 밝게·어둡게 토큰에 맞춘다
   const tok = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const dark = isDark();
+  const style = stylePref();
+  const codex = style === "codex";
+  const nodeBg = codex ? (dark ? tok("--tc-soft-d2") : tok("--tc-sheet")) : (dark ? tok("--code-navy-2") : tok("--blue-50"));
+  const nodeBorder = codex ? (dark ? "#525252" : "#404040") : tok("--blue-500");
   m.initialize({
     startOnLoad: false,
     securityLevel: "strict",
@@ -285,8 +305,8 @@ async function renderMermaid(seq) {
     fontFamily: getComputedStyle(document.body).fontFamily,
     themeVariables: {
       fontSize: "14px",
-      primaryColor: dark ? tok("--code-navy-2") : tok("--blue-50"),
-      primaryBorderColor: tok("--blue-500"),
+      primaryColor: nodeBg,
+      primaryBorderColor: nodeBorder,
       primaryTextColor: tok("--text-2"),
       secondaryColor: tok("--surface"),
       tertiaryColor: tok("--surface"),
@@ -295,11 +315,11 @@ async function renderMermaid(seq) {
       edgeLabelBackground: tok("--surface-2"),
       clusterBkg: tok("--surface"),
       clusterBorder: tok("--line"),
-      noteBkgColor: dark ? tok("--dark-surface") : tok("--yellow-50"),
+      noteBkgColor: dark ? tok("--tc-soft-d2") : tok("--yellow-50"),
       noteBorderColor: tok("--yellow-300"),
       noteTextColor: tok("--text-2"),
-      actorBkg: dark ? tok("--code-navy-2") : tok("--blue-50"),
-      actorBorder: tok("--blue-500"),
+      actorBkg: nodeBg,
+      actorBorder: nodeBorder,
       actorTextColor: tok("--text-2"),
     },
   });
@@ -309,7 +329,7 @@ async function renderMermaid(seq) {
     keepPos(pre, box);
     const src = pre.textContent;
     pre.replaceWith(box);
-    const key = `${dark ? "d" : "l"}:${src}`;
+    const key = `${style}:${dark ? "d" : "l"}:${src}`;
     if (mermaidCache.has(key)) { box.innerHTML = mermaidCache.get(key); continue; }
     try {
       const { svg } = await m.render(`mmd-${seq}-${i}`, src);
@@ -1060,10 +1080,7 @@ $("btn-edit-close").addEventListener("click", () => toggleEdit(false));
 document.querySelectorAll("kbd[data-mod]").forEach((k) => (k.textContent = `${MOD_LABEL}${IS_MAC ? "" : "+"}${k.textContent}`));
 
 // 시스템 테마가 바뀌면 Mermaid 색을 다시 맞춘다
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-  applyTheme();
-  if (state.doc && content.querySelector(".mermaid-block")) showHtml(state.html, { keepScroll: true });
-});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", refreshAppearance);
 
 // ───────────────────────── Tauri 연동 ─────────────────────────
 

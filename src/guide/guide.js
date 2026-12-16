@@ -1,11 +1,12 @@
 // 구독 연결 가이드 페이지의 동작: 운영체제·프로그램 탭, 내 AI에게 물어볼 프롬프트 만들기.
-// 앱은 이 페이지를 대화상자 안의 iframe으로 열고 ?p=<프로그램>&theme=<light|dark> 를 넘긴다.
+// 앱은 이 페이지를 대화상자 안의 iframe으로 열고 ?p=<프로그램>&theme=<light|dark>&style=<codex|toss> 를 넘긴다.
 (function () {
   const q = new URLSearchParams(location.search);
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => [...c.querySelectorAll(s)];
 
   document.body.dataset.theme = q.get("theme") === "dark" ? "dark" : "light";
+  document.body.dataset.style = q.get("style") === "toss" ? "toss" : "codex";
 
   const detectOs = () => {
     const p = navigator.platform || navigator.userAgent || "";
