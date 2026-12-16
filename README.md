@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/demos/translate.png" alt="원본 PDF와 문장 단위로 짝지어진 한국어 번역" width="840">
+  <img src="docs/demos/translate.gif" alt="원본 PDF와 문장 단위로 짝지어진 한국어 번역" width="840">
 </p>
 
 논문을 읽을 때 PDF 뷰어, 번역기, AI 창을 오가는 번거로움을 줄이려고 만든 macOS·Windows 앱이에요. 2단 편집이나 수식이 많은 PDF도 원본 그대로 띄워 두고, 오른쪽 패널에서 문장마다 짝지어진 한국어 번역과 질문을 함께 봐요.
@@ -56,7 +56,7 @@
 PDF 안의 그림과 표를 자동으로 감지해요. 커서를 올리고 `E` 키를 누르거나 원하는 영역을 드래그하면, 그림 설명·핵심 요약·수식 풀이를 플로팅 카드로 띄우고 그 자리에서 이어서 질문할 수 있어요.
 
 <p align="center">
-  <img src="docs/demos/figure.png" alt="PDF 그림 호버 후 플로팅 카드로 설명 보기" width="840">
+  <img src="docs/demos/figure.gif" alt="PDF 그림 호버 후 플로팅 카드로 설명 보기" width="840">
 </p>
 
 ### 막히는 구절만 긁어서 질문
@@ -64,7 +64,7 @@ PDF 안의 그림과 표를 자동으로 감지해요. 커서를 올리고 `E` �
 본문에서 이해가 안 되는 문장이나 용어를 드래그하면 바로 말풍선이 떠요. 원문 문맥을 함께 넘겨 쉬운 설명을 듣거나, 앞선 대화를 기억하는 질문 탭에서 꼬리 질문을 이어갈 수 있어요.
 
 <p align="center">
-  <img src="docs/demos/ask.png" alt="구절 드래그 선택 후 쉬운 설명 질문하기" width="840">
+  <img src="docs/demos/ask.gif" alt="구절 드래그 선택 후 쉬운 설명 질문하기" width="840">
 </p>
 
 ### 읽을 논문 찾기부터 서재 정리까지
@@ -72,7 +72,7 @@ PDF 안의 그림과 표를 자동으로 감지해요. 커서를 올리고 `E` �
 찾고 싶은 주제를 말하면 AI가 관련 논문을 추려 주고, 마음에 드는 논문은 클릭 한 번으로 서재에 담겨요. PDF 파일이나 arXiv 번호·DOI·링크(`⌘L`)로도 바로 열 수 있고, 폴더별로 드래그해 정리해요.
 
 <p align="center">
-  <img src="docs/demos/find.png" alt="AI로 논문 찾고 서재에 담기" width="840">
+  <img src="docs/demos/find.gif" alt="AI로 논문 찾고 서재에 담기" width="840">
 </p>
 
 ---
