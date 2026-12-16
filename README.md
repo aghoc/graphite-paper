@@ -131,7 +131,7 @@ cargo install --locked cargo-xwin
 
 ## 라이선스
 
-Graphite Paper는 [MIT 라이선스](LICENSE)를 따라요. 논문 처리 코드의 일부는 [OpenPaper](https://github.com/sionic-ai/openpaper)(MIT, Sionic AI)에서 가져와 고쳐 쓰고 있어요([저작권 안내](licenses/openpaper/NOTICE.md)).
+Graphite Paper는 [MIT 라이선스](LICENSE)를 따라요.
 
 본문과 화면 이모지에는 토스팀의 [토스페이스(Tossface)](https://github.com/toss/tossface) v1.6.1 원본 WOFF2 파일을 수정 없이 포함하고 있어요([저작권 안내](licenses/tossface/NOTICE.md) · [라이선스 전문](licenses/tossface/LICENSE)).
 
@@ -140,6 +140,7 @@ Graphite Paper는 [MIT 라이선스](LICENSE)를 따라요. 논문 처리 코드
 
 | 이름 | 용도 | 라이선스 |
 | --- | --- | --- |
+| [OpenPaper](https://github.com/sionic-ai/openpaper) | 논문 처리 백엔드 일부 | [MIT](licenses/openpaper/NOTICE.md) |
 | [Tauri](https://tauri.app) | 데스크톱 앱 프레임워크 | MIT / Apache-2.0 |
 | [comrak](https://github.com/kivikakk/comrak) | 마크다운 렌더링 | BSD-2-Clause |
 | [notify](https://github.com/notify-rs/notify) | 파일 변경 감지 | CC0-1.0 |
