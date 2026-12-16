@@ -2310,7 +2310,7 @@ const guide = {
   /** 문서 스타일 페이지를 iframe으로 연다. 지금 고른 프로그램과 테마를 넘긴다 */
   show() {
     const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-    $("guide-frame").src = `guide/guide.html?p=${encodeURIComponent(modelDialog.viewing || "claude-code")}&theme=${theme}&style=${stylePref()}`;
+    $("guide-frame").src = `guide/guide.html?p=${encodeURIComponent(modelDialog.viewing || "claude-code")}&theme=${theme}&style=${stylePref() === "toss" ? "toss" : "codex"}`;
     this.el.hidden = false;
     $("guide-close").focus();
   },

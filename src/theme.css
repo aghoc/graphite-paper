@@ -1092,3 +1092,73 @@ mark.hit.current { background: #ffd60a; color: #000; }
   -webkit-backdrop-filter: saturate(1.5) blur(24px);
   backdrop-filter: saturate(1.5) blur(24px);
 }
+
+
+/* ═════════════ Aside 결 (data-style="codex" + data-flavor="aside") ═════════════
+   스킬 toss-console-style의 aside.css 이식. codex 색을 그대로 물려받고 모양·글자·선·투명도만 더한다.
+   ①네이비 잉크 ②알약 컨트롤 ③스퀴클(×1.4) 모서리 ④그림자 대신 헤어라인 ⑤파스텔 aurora + 유리.
+   ⚠ PDF 뷰어 보호: aurora는 겉틀(html)에만 깔고 .main(PDF 판)은 불투명으로 둔다. */
+[data-flavor=aside] {
+  --tc-text: #08182c; --tc-text-2: rgba(8,24,44,.86); --tc-text-3: #535d6c; --tc-text-4: rgba(8,24,44,.62);
+  --tc-border: rgba(10,10,10,.1); --tc-border-weak: rgba(10,10,10,.06); --tc-border-strong: rgba(10,10,10,.16);
+  --tc-shadow-1: 0 0 0 .5px rgba(10,10,10,.08);
+  --tc-surface-overlay: rgba(255,255,255,.72);
+  --tc-canvas: transparent; --p-canvas: transparent;
+  --ink: #08182c; --ink-2: rgba(8,24,44,.86); --ink-3: #535d6c; --ink-4: rgba(8,24,44,.62);
+  --text-1: #08182c; --text-2: #08182c; --text-3: rgba(8,24,44,.86); --text-4: #535d6c;
+  --tc-hover: rgba(8,24,44,.05); --tc-hover-2: rgba(8,24,44,.09);
+}
+[data-flavor=aside][data-theme=dark] {
+  --tc-text: #fafafa; --tc-text-2: rgba(250,250,250,.86); --tc-text-3: rgba(250,250,250,.7); --tc-text-4: rgba(250,250,250,.58);
+  --tc-surface-overlay: rgba(28,28,28,.7);
+  --ink: #fafafa; --ink-2: rgba(250,250,250,.86); --ink-3: rgba(250,250,250,.7); --ink-4: rgba(250,250,250,.58);
+  --text-1: #fafafa; --text-2: #fafafa; --text-3: rgba(250,250,250,.86); --text-4: rgba(250,250,250,.7);
+  --tc-hover: rgba(255,255,255,.06); --tc-hover-2: rgba(255,255,255,.1);
+}
+html[data-flavor=aside] {
+  background:
+    radial-gradient(60% 50% at 12% 8%, rgba(207,230,255,.95), transparent 70%),
+    radial-gradient(55% 50% at 88% 6%, rgba(255,227,212,.85), transparent 70%),
+    radial-gradient(70% 60% at 50% 95%, rgba(223,234,255,.8), transparent 72%),
+    #f6f9fd;
+  background-attachment: fixed;
+}
+html[data-flavor=aside][data-theme=dark] {
+  background:
+    radial-gradient(60% 50% at 12% 8%, rgba(0,166,244,.22), transparent 70%),
+    radial-gradient(55% 50% at 88% 6%, rgba(251,146,110,.16), transparent 70%),
+    radial-gradient(70% 60% at 50% 95%, rgba(99,102,241,.14), transparent 72%),
+    #0a0a0a;
+  background-attachment: fixed;
+}
+[data-flavor=aside] body, [data-flavor=aside] #app { background: transparent; }
+/* 알약 컨트롤 */
+[data-flavor=aside] :where(.t-btn, .t-btn--sm, .t-btn--lg, .t-btn--xs, .t-chip, .t-badge, .t-iconbtn, .papers-actions .t-btn, .kbd) { border-radius: 999px; }
+[data-flavor=aside] .t-seg:not(.side-tabs):not(.rside-tabs):not(.ai-mode) { background: rgba(163,163,163,.2); }
+[data-flavor=aside] .t-seg:not(.side-tabs):not(.rside-tabs):not(.ai-mode) button[aria-selected=true] { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+[data-flavor=aside][data-theme=dark] .t-seg:not(.side-tabs):not(.rside-tabs):not(.ai-mode) button[aria-selected=true] { background: rgba(250,250,250,.14); box-shadow: none; }
+/* 스퀴클 모서리 ×1.4 */
+[data-flavor=aside] :where(.t-box) { border-radius: 14px; }
+[data-flavor=aside] :where(.linkcard, .card, .hit, .license, .mdet-card, .style-card) { border-radius: 22px; box-shadow: inset 0 0 0 1px var(--tc-border); }
+[data-flavor=aside] :where(.t-modal, .t-dialog, .settings-modal, .model-modal, .guide-modal) { border-radius: 28px; }
+[data-flavor=aside] .t-popover { border-radius: 22px; }
+[data-flavor=aside] .t-side a, [data-flavor=aside] .tree-row { border-radius: 11px; }
+[data-flavor=aside] .rail__nav button, [data-flavor=aside] .rail__model { border-radius: 17px; }
+/* 헤어라인 판: 그림자 대신 선, 모서리는 한 단계 더 둥글게. PDF 판(.main)은 불투명 유지 */
+[data-flavor=aside] .main, [data-flavor=aside] .rside { box-shadow: inset 0 0 0 1px var(--tc-border); border-radius: 22px; }
+[data-flavor=aside] .rside { background: var(--tc-glass, rgba(255,255,255,.72)); -webkit-backdrop-filter: saturate(1.5) blur(40px); backdrop-filter: saturate(1.5) blur(40px); }
+[data-flavor=aside][data-theme=dark] .rside { background: rgba(250,250,250,.05); }
+/* 제목은 조밀하게 */
+[data-flavor=aside] :where(.doc-name, .t-dialog h3, .t-modal h3, .markdown-body h1) { font-weight: 600; letter-spacing: -.03em; }
+/* 유리 */
+[data-flavor=aside] .t-dcnav { -webkit-backdrop-filter: saturate(1.5) blur(40px); backdrop-filter: saturate(1.5) blur(40px); }
+@media (prefers-reduced-transparency: reduce) {
+  [data-flavor=aside] .rside { background: var(--tc-sheet); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* 설정 카드 미리보기 */
+.style-card__pic--aside { background: linear-gradient(135deg, #cfe6ff, #ffe3d4); box-shadow: inset 0 0 0 1px rgba(10,10,10,.1); }
+.style-card__pic--aside i { border-radius: 999px; }
+.style-card__pic--aside i:nth-child(1) { background: #08182c; }
+.style-card__pic--aside i:nth-child(2) { background: rgba(255,255,255,.8); }
+.style-card__pic--aside i:nth-child(3) { background: #00a6f4; }

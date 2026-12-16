@@ -84,12 +84,16 @@ const themePref = () => { const v = store.get("themePref", "system"); return v =
 const isDark = () => themePref() === "dark" || (themePref() === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
 // ui.css의 다크 토큰은 <html data-theme="dark">로 켠다
 // 색 스타일(appearance): 설정에서 Codex(무채색 + 하늘색) / 토스(파랑)를 고른다. 기본은 Codex
-const stylePref = () => (store.get("stylePref", "codex") === "toss" ? "toss" : "codex");
+const stylePref = () => { const v = store.get("stylePref", "codex"); return v === "toss" || v === "aside" ? v : "codex"; };
 const applyTheme = () => {
   const theme = isDark() ? "dark" : "light";
-  const style = stylePref();
+  const pref = stylePref();
+  // aside는 codex 색 결 위에 data-flavor="aside"를 더한다
+  const style = pref === "aside" ? "codex" : pref;
   document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.style = style;
+  if (pref === "aside") document.documentElement.dataset.flavor = "aside";
+  else delete document.documentElement.dataset.flavor;
   const gdoc = $("guide-frame")?.contentDocument;
   if (gdoc?.body?.classList.contains("tc")) {
     gdoc.body.dataset.theme = theme;
@@ -295,7 +299,7 @@ async function renderMermaid(seq) {
   const tok = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const dark = isDark();
   const style = stylePref();
-  const codex = style === "codex";
+  const codex = style !== "toss";
   const nodeBg = codex ? (dark ? tok("--tc-soft-d2") : tok("--tc-sheet")) : (dark ? tok("--code-navy-2") : tok("--blue-50"));
   const nodeBorder = codex ? (dark ? "#525252" : "#404040") : tok("--blue-500");
   m.initialize({
