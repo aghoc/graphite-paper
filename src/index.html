@@ -27,10 +27,10 @@
     <nav class="rail" aria-label="영역 이동">
       <button id="btn-home" class="rail__logo" type="button" title="홈으로" aria-label="홈으로"><img src="logo.png" alt="" width="32" height="32" /></button>
       <div class="papers-nav rail__nav">
-        <button type="button" data-view="doc" title="서재와 논문"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg><span>서재</span></button>
-        <button type="button" data-view="ai" title="AI로 논문 찾기"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.9 9 19.5 11 13.9 13 12 18.5 10.1 13 4.5 11 10.1 9z"/></svg><span>AI 찾기</span></button>
-        <button type="button" data-view="search" title="arXiv 검색"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>검색</span></button>
-        <button type="button" data-view="notes" title="기출 노트"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 15v-3M12 15V8M16 15v-5"/></svg><span>기출 노트</span></button>
+        <button type="button" data-view="doc" title="서재와 논문" aria-label="서재와 논문"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg><span>서재</span></button>
+        <button type="button" data-view="ai" title="AI로 논문 찾기" aria-label="AI로 논문 찾기"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.9 9 19.5 11 13.9 13 12 18.5 10.1 13 4.5 11 10.1 9z"/></svg><span>AI 찾기</span></button>
+        <button type="button" data-view="search" title="arXiv 검색" aria-label="arXiv 검색"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>검색</span></button>
+        <button type="button" data-view="notes" title="기출 노트" aria-label="기출 노트"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 15v-3M12 15V8M16 15v-5"/></svg><span>기출 노트</span></button>
       </div>
       <div class="rail__end">
       <button id="btn-settings" class="rail__model rail__set" type="button" title="설정" aria-label="설정"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -127,6 +127,7 @@
       </section>
 
     </aside>
+    <div id="toc-splitter" class="side-splitter side-splitter--toc" role="separator" aria-orientation="vertical" aria-label="사이드바 너비 조절" tabindex="0"></div>
     <div id="toc-scrim" class="toc-scrim"></div>
 
     <main class="main">
@@ -313,6 +314,7 @@
     <div id="toast" class="t-toast" role="status" hidden></div>
 
     <!-- 오른쪽 사이드 뷰: 번역 / 질문 -->
+    <div id="rside-splitter" class="side-splitter side-splitter--rside" role="separator" aria-orientation="vertical" aria-label="사이드 뷰 너비 조절" tabindex="0"></div>
     <aside id="rside" class="rside" aria-label="사이드 뷰">
       <div class="rside__head">
         <div id="rside-tabs" class="t-seg t-seg--sm rside-tabs" role="tablist" aria-label="사이드 뷰">

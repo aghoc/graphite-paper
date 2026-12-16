@@ -439,15 +439,227 @@ function updateActiveToc() {
 }
 viewer.addEventListener("scroll", () => { if (!tocRaf) tocRaf = requestAnimationFrame(updateActiveToc); }, { passive: true });
 
-const isNarrow = () => matchMedia("(max-width: 768px)").matches;
-function setTocOpen(open, { remember = true } = {}) {
+// ───────────────────────── 반응형 레이아웃 & 사이드바 너비 조절 ─────────────────────────
+const mainEl = document.querySelector(".main");
+const tocEl = $("toc");
+const rsideEl = $("rside");
+const tocSplitter = $("toc-splitter");
+const rsideSplitter = $("rside-splitter");
+
+const MENU_DEFAULT = 240, MENU_MIN = 188, MENU_MAX = 420;
+const ASK_DEFAULT = 400, ASK_MIN = 280, ASK_MAX = 680;
+const MIN_MAIN_ONE = 360, MIN_MAIN_BOTH = 340;
+const NARROW_BP = 768, RSIDE_OVERLAY_BP = 720;
+
+const clampNum = (v, lo, hi) => Math.min(Math.max(lo, hi), Math.max(lo, Math.round(v)));
+const isNarrow = () => window.innerWidth <= NARROW_BP;
+
+const layout = {
+  menuPref: clampNum(Number(store.get("menuW", MENU_DEFAULT)) || MENU_DEFAULT, MENU_MIN, MENU_MAX),
+  askPref: clampNum(Number(store.get("askW", ASK_DEFAULT)) || ASK_DEFAULT, ASK_MIN, ASK_MAX),
+  effMenu: MENU_DEFAULT,
+  effAsk: ASK_DEFAULT,
+  prevNarrow: null,
+  prevCanDockBoth: null,
+  autoHidToc: false,
+
+  railWidth(w = window.innerWidth) { return w <= NARROW_BP ? 52 : 64; },
+  canDockBoth(w = window.innerWidth) {
+    if (w <= NARROW_BP || w <= RSIDE_OVERLAY_BP) return false;
+    return w - this.railWidth(w) - 24 - MIN_MAIN_BOTH >= MENU_MIN + ASK_MIN;
+  },
+  applyMainTiers(w) {
+    if (!mainEl || !w) return;
+    mainEl.classList.toggle("is-compact", w < 680);
+    mainEl.classList.toggle("is-narrow", w < 500);
+    mainEl.classList.toggle("is-xs", w < 390);
+  },
+  sync({ priority = null, fromResize = false } = {}) {
+    const W = window.innerWidth || 1120;
+    const narrow = W <= NARROW_BP;
+    const railW = this.railWidth(W);
+    const rsideOpen = app.classList.contains("rside-open");
+    const rsideOverlay = W <= RSIDE_OVERLAY_BP;
+    const canDockBoth = this.canDockBoth(W);
+
+    if (fromResize) {
+      if (this.prevNarrow === false && narrow && !app.classList.contains("toc-hidden")) {
+        this.autoHidToc = true;
+        setTocOpen(false, { remember: false, skipSync: true });
+      } else if (this.prevCanDockBoth === true && !canDockBoth && rsideOpen && !app.classList.contains("toc-hidden")) {
+        this.autoHidToc = true;
+        setTocOpen(false, { remember: false, skipSync: true });
+      } else if (!narrow && (!rsideOpen || canDockBoth) && this.autoHidToc && app.classList.contains("toc-hidden") && store.get("tocOpen", true)) {
+        this.autoHidToc = false;
+        setTocOpen(true, { remember: false, skipSync: true });
+      }
+    }
+    this.prevNarrow = narrow;
+    this.prevCanDockBoth = canDockBoth;
+
+    const tocOpen = !app.classList.contains("toc-hidden");
+    const tocOverlay = narrow || (rsideOpen && !rsideOverlay && !canDockBoth);
+    app.classList.toggle("toc-overlay", tocOverlay);
+    app.classList.toggle("rside-overlay", rsideOverlay);
+
+    const maxAskWindow = Math.min(ASK_MAX, Math.round(W * 0.62));
+    let effMenu = this.menuPref;
+    let effAsk = this.askPref;
+
+    if (tocOverlay) {
+      effMenu = clampNum(this.menuPref, MENU_MIN, Math.min(MENU_MAX, Math.max(MENU_MIN, W - railW - 24)));
+      if (!rsideOverlay) {
+        effAsk = clampNum(this.askPref, ASK_MIN, Math.min(maxAskWindow, Math.max(ASK_MIN, W - railW - 24 - MIN_MAIN_ONE)));
+      }
+    } else if (tocOpen && rsideOpen && !rsideOverlay) {
+      const budget = Math.max(MENU_MIN + ASK_MIN, W - railW - 24 - MIN_MAIN_BOTH);
+      const wantMenu = clampNum(this.menuPref, MENU_MIN, MENU_MAX);
+      const wantAsk = clampNum(this.askPref, ASK_MIN, maxAskWindow);
+      if (wantMenu + wantAsk <= budget) {
+        effMenu = wantMenu;
+        effAsk = wantAsk;
+      } else if (priority === "menu") {
+        effMenu = clampNum(wantMenu, MENU_MIN, Math.min(MENU_MAX, budget - ASK_MIN));
+        effAsk = clampNum(wantAsk, ASK_MIN, budget - effMenu);
+      } else if (priority === "ask") {
+        effAsk = clampNum(wantAsk, ASK_MIN, Math.min(maxAskWindow, budget - MENU_MIN));
+        effMenu = clampNum(wantMenu, MENU_MIN, budget - effAsk);
+      } else {
+        const menuEx = Math.max(0, wantMenu - MENU_MIN);
+        const askEx = Math.max(0, wantAsk - ASK_MIN);
+        const totEx = menuEx + askEx;
+        const availEx = Math.max(0, budget - MENU_MIN - ASK_MIN);
+        const addMenu = totEx > 0 ? Math.round(availEx * (menuEx / totEx)) : 0;
+        effMenu = MENU_MIN + addMenu;
+        effAsk = ASK_MIN + (availEx - addMenu);
+      }
+    } else {
+      effMenu = clampNum(this.menuPref, MENU_MIN, Math.min(MENU_MAX, Math.max(MENU_MIN, W - railW - 12 - MIN_MAIN_ONE)));
+      effAsk = clampNum(this.askPref, ASK_MIN, Math.min(maxAskWindow, Math.max(ASK_MIN, W - railW - 24 - MIN_MAIN_ONE)));
+    }
+
+    this.effMenu = effMenu;
+    this.effAsk = effAsk;
+    const root = document.documentElement.style;
+    root.setProperty("--menu-w", `${effMenu}px`);
+    root.setProperty("--ask-w", `${effAsk}px`);
+
+    if (tocEl) tocEl.classList.toggle("is-compact", effMenu < 216);
+    if (rsideEl) {
+      const rW = rsideOverlay ? Math.max(0, W - railW - 20) : effAsk;
+      rsideEl.classList.toggle("is-compact", rW < 340);
+    }
+    if (tocSplitter) {
+      tocSplitter.setAttribute("aria-valuemin", String(MENU_MIN));
+      tocSplitter.setAttribute("aria-valuemax", String(MENU_MAX));
+      tocSplitter.setAttribute("aria-valuenow", String(effMenu));
+    }
+    if (rsideSplitter) {
+      rsideSplitter.setAttribute("aria-valuemin", String(ASK_MIN));
+      rsideSplitter.setAttribute("aria-valuemax", String(ASK_MAX));
+      rsideSplitter.setAttribute("aria-valuenow", String(effAsk));
+    }
+    const dockedMenu = tocOpen && !tocOverlay ? effMenu : 0;
+    const dockedAsk = rsideOpen && !rsideOverlay ? effAsk + 12 : 0;
+    this.applyMainTiers(Math.max(0, W - railW - dockedMenu - dockedAsk - 12));
+  },
+  setMenuWidth(w, { remember = true } = {}) {
+    const W = window.innerWidth || 1120;
+    const railW = this.railWidth(W);
+    const rsideDocked = app.classList.contains("rside-open") && W > RSIDE_OVERLAY_BP;
+    const maxW = Math.min(MENU_MAX, Math.max(MENU_MIN, W - railW - (rsideDocked ? 24 + MIN_MAIN_BOTH + ASK_MIN : 12 + MIN_MAIN_ONE)));
+    const next = clampNum(w, MENU_MIN, maxW);
+    this.menuPref = next;
+    if (remember) store.set("menuW", next);
+    this.sync({ priority: "menu" });
+  },
+  setAskWidth(w, { remember = true } = {}) {
+    const W = window.innerWidth || 1120;
+    const railW = this.railWidth(W);
+    const tocDocked = !app.classList.contains("toc-hidden") && !app.classList.contains("toc-overlay");
+    const maxW = Math.min(ASK_MAX, Math.round(W * 0.62), Math.max(ASK_MIN, W - railW - 24 - (tocDocked ? MIN_MAIN_BOTH + MENU_MIN : MIN_MAIN_ONE)));
+    const next = clampNum(w, ASK_MIN, maxW);
+    this.askPref = next;
+    if (remember) store.set("askW", next);
+    this.sync({ priority: "ask" });
+  },
+};
+
+function bindSideSplitter(el, { cls, getStart, onDrag, onReset, onStep }) {
+  if (!el) return;
+  let startX = 0, startW = 0, active = false;
+  const finish = (e) => {
+    if (!active) return;
+    active = false;
+    if (e && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+    app.classList.remove("resizing", cls);
+    if (typeof pdfView !== "undefined" && pdfView.refit) pdfView.refit();
+  };
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    active = true;
+    startX = e.clientX;
+    startW = getStart();
+    el.setPointerCapture(e.pointerId);
+    app.classList.add("resizing", cls);
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!active) return;
+    onDrag(startW, e.clientX - startX);
+  });
+  el.addEventListener("pointerup", finish);
+  el.addEventListener("pointercancel", finish);
+  el.addEventListener("dblclick", () => {
+    onReset();
+    if (typeof pdfView !== "undefined" && pdfView.refit) pdfView.refit();
+  });
+  el.addEventListener("keydown", (e) => {
+    const step = e.shiftKey ? 32 : 16;
+    if (e.key === "ArrowLeft") { e.preventDefault(); onStep(-step); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); onStep(step); }
+    else if (e.key === "Home") { e.preventDefault(); onReset(); }
+  });
+}
+
+bindSideSplitter(tocSplitter, {
+  cls: "resizing-toc",
+  getStart: () => layout.effMenu,
+  onDrag: (w0, dx) => layout.setMenuWidth(w0 + dx),
+  onReset: () => layout.setMenuWidth(MENU_DEFAULT),
+  onStep: (d) => layout.setMenuWidth(layout.effMenu + d),
+});
+bindSideSplitter(rsideSplitter, {
+  cls: "resizing-rside",
+  getStart: () => layout.effAsk,
+  onDrag: (w0, dx) => layout.setAskWidth(w0 - dx),
+  onReset: () => layout.setAskWidth(ASK_DEFAULT),
+  onStep: (d) => layout.setAskWidth(layout.effAsk - d),
+});
+
+if (mainEl) {
+  new ResizeObserver((entries) => {
+    const w = entries[0]?.contentRect?.width;
+    if (w) layout.applyMainTiers(w);
+  }).observe(mainEl);
+}
+window.addEventListener("resize", () => layout.sync({ fromResize: true }), { passive: true });
+
+function setTocOpen(open, { remember = true, user = false, skipSync = false } = {}) {
+  if (user && !app.classList.contains("toc-overlay")) layout.autoHidToc = false;
   app.classList.toggle("toc-hidden", !open);
   $("toc").dataset.open = String(open); // 좁은 창에서 ui.css가 이 값으로 시트를 연다
   $("btn-toc").setAttribute("aria-expanded", String(open));
-  if (remember && !isNarrow()) store.set("tocOpen", open);
+  if (remember && !isNarrow() && !app.classList.contains("toc-overlay")) store.set("tocOpen", open);
+  if (!skipSync) layout.sync();
 }
 $("toc-scrim").addEventListener("click", () => setTocOpen(false, { remember: false }));
-$("toc-list").addEventListener("click", () => { if (isNarrow()) setTocOpen(false, { remember: false }); });
+$("toc-list").addEventListener("click", () => { if (app.classList.contains("toc-overlay")) setTocOpen(false, { remember: false }); });
+$("papers-list").addEventListener("click", (e) => {
+  if (app.classList.contains("toc-overlay") && e.target.closest(".paper-item__main")) {
+    setTocOpen(false, { remember: false });
+  }
+});
 
 // 사이드바 탭: 논문(서재) / 목차. 문서가 없으면 목차가 없으니 논문 탭을 보여 준다.
 let sideTab = store.get("sideTab", "papers");
@@ -1046,7 +1258,14 @@ content.addEventListener("click", (e) => {
 
 document.addEventListener("keydown", (e) => {
   const mod = IS_MAC ? e.metaKey : e.ctrlKey;
-  if (e.key === "Escape" && search.open) { e.preventDefault(); search.close(); return; }
+  if (e.key === "Escape") {
+    if (search.open) { e.preventDefault(); search.close(); return; }
+    if (app.classList.contains("toc-overlay") && !app.classList.contains("toc-hidden") && !document.querySelector(".t-overlay:not([hidden])")) {
+      e.preventDefault();
+      setTocOpen(false, { remember: false });
+      return;
+    }
+  }
   if (!mod || e.altKey) return;
   // 한글 자판에서도 동작하도록 e.key 대신 물리 키(e.code)를 본다
   switch (e.code) {
@@ -1057,7 +1276,7 @@ document.addEventListener("keydown", (e) => {
     case "KeyL": e.preventDefault(); linkDialog.show(); break;
     case "KeyJ": e.preventDefault(); rside.toggle("ask"); break;
     case "KeyF": e.preventDefault(); search.show(); break;
-    case "Backslash": e.preventDefault(); setTocOpen(app.classList.contains("toc-hidden")); break;
+    case "Backslash": e.preventDefault(); setTocOpen(app.classList.contains("toc-hidden"), { user: true }); break;
     // 원본 PDF를 보는 중이면 ⌘+/⌘−/⌘0은 PDF 확대·축소·폭 맞춤 (paper.js)
     case "Equal": case "NumpadAdd": e.preventDefault(); if (pdfView.active()) pdfView.zoomBy(PDF_STEP); else setFont(fontSize + 1); break;
     case "Minus": case "NumpadSubtract": e.preventDefault(); if (pdfView.active()) pdfView.zoomBy(1 / PDF_STEP); else setFont(fontSize - 1); break;
@@ -1072,7 +1291,7 @@ $("btn-link").addEventListener("click", () => linkDialog.show());
 $("btn-link-empty").addEventListener("click", () => linkDialog.show());
 $("btn-ai-empty").addEventListener("click", () => setView("ai"));
 $("btn-search").addEventListener("click", () => (search.open ? search.close() : search.show()));
-$("btn-toc").addEventListener("click", () => setTocOpen(app.classList.contains("toc-hidden")));
+$("btn-toc").addEventListener("click", () => setTocOpen(app.classList.contains("toc-hidden"), { user: true }));
 $("seg-view").addEventListener("click", () => toggleEdit(false));
 $("seg-edit").addEventListener("click", () => toggleEdit(true));
 $("btn-save").addEventListener("click", save);

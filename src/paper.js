@@ -108,6 +108,12 @@ function setView(view) {
   P.view = view;
   app.dataset.view = view;
   if (view !== "doc") search.close();
+  if (app.classList.contains("toc-overlay") && !app.classList.contains("toc-hidden")) {
+    setTocOpen(false, { remember: false });
+  }
+  if (view !== "doc" && app.classList.contains("rside-overlay") && rside.isOpen()) {
+    rside.hide({ remember: false });
+  }
   updateChrome();
   if (view === "ai") setTimeout(() => $("ai-input").focus(), 0);
   if (view === "search") setTimeout(() => $("arxiv-input").focus(), 0);
@@ -1768,6 +1774,9 @@ const rside = {
   show(tab = this.tab) {
     this.tab = tab;
     store.set("paper.sideTab", tab);
+    if (!layout.canDockBoth() && !app.classList.contains("toc-hidden")) {
+      setTocOpen(false, { remember: false, skipSync: true });
+    }
     app.classList.add("rside-open");
     app.dataset.rtab = tab;
     store.set("paper.sideOpen", true);
@@ -1776,9 +1785,9 @@ const rside = {
     else if (tab === "an") { if (typeof anView !== "undefined") anView.show(); }
     else trView.follow(true);
   },
-  hide() {
+  hide({ remember = true } = {}) {
     app.classList.remove("rside-open");
-    store.set("paper.sideOpen", false);
+    if (remember) store.set("paper.sideOpen", false);
     this.sync();
   },
   toggle(tab) {
@@ -1788,6 +1797,7 @@ const rside = {
   sync() {
     $("btn-side").setAttribute("aria-pressed", String(this.isOpen()));
     $("rside-tabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === this.tab)));
+    layout.sync();
     pdfView.refit();
   },
 };
@@ -4183,7 +4193,12 @@ document.querySelectorAll(".papers-nav button[data-view]").forEach((b) =>
 async function paperBoot() {
   app.dataset.view = "doc";
   app.dataset.rtab = rside.tab;
-  if (store.get("paper.sideOpen", false)) app.classList.add("rside-open");
+  if (store.get("paper.sideOpen", false)) {
+    if (!layout.canDockBoth() && !app.classList.contains("toc-hidden")) {
+      setTocOpen(false, { remember: false, skipSync: true });
+    }
+    app.classList.add("rside-open");
+  }
   rside.sync();
   trView.render();
   ai.render();
