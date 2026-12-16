@@ -516,6 +516,59 @@ impl Library {
         Ok(nb)
     }
 
+    /// Figure 앨범 이미지 폴더 (`<papers>/figures`)
+    pub fn figures_dir(&self) -> PathBuf {
+        self.root.join("figures")
+    }
+
+    fn figures_path(&self) -> PathBuf {
+        self.root.join("figures.json")
+    }
+
+    pub fn figure_image_path(&self, id: &str) -> Result<PathBuf, String> {
+        if !crate::paper::album::valid_album_id(id) {
+            return Err("Invalid figure ID".into());
+        }
+        Ok(self.figures_dir().join(format!("{id}.png")))
+    }
+
+    pub fn save_figure_png(&self, id: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+        let dir = self.figures_dir();
+        std::fs::create_dir_all(&dir).map_err(|_| "Couldn't save".to_string())?;
+        let path = self.figure_image_path(id)?;
+        write_atomic(&path, bytes)?;
+        Ok(path)
+    }
+
+    pub fn remove_figure_png(&self, id: &str) {
+        if let Ok(path) = self.figure_image_path(id) {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+
+    /// Figure 앨범 (`figures.json`): 프로젝트 목록과 저장된 Figure 메타데이터
+    pub fn album(&self) -> crate::paper::album::FigureAlbum {
+        let mut a: crate::paper::album::FigureAlbum = std::fs::read(self.figures_path())
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        crate::paper::album::normalize_album(&mut a);
+        a
+    }
+
+    /// 앨범을 잠근 채로 읽고 수정해 저장한다.
+    pub fn update_album<R>(
+        &self,
+        f: impl FnOnce(&mut crate::paper::album::FigureAlbum) -> Result<R, String>,
+    ) -> Result<R, String> {
+        let _guard = self.write.lock().unwrap();
+        let mut a = self.album();
+        let out = f(&mut a)?;
+        crate::paper::album::normalize_album(&mut a);
+        write_atomic(&self.figures_path(), &serde_json::to_vec(&a).unwrap())?;
+        Ok(out)
+    }
+
     fn folders_path(&self) -> PathBuf {
         self.root.join("folders.json")
     }
@@ -863,6 +916,53 @@ mod tests {
         lib.remove("pdf-chat").unwrap();
         assert!(lib.chats("pdf-chat").is_empty());
         assert!(!dir.join("pdf-chat.chats.json").exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn round_trips_figure_album_and_png() {
+        use crate::paper::album::{FigureProject, SavedFigure};
+        let dir = temp_dir("figure-album");
+        let lib = Library::open(dir.clone()).unwrap();
+        let png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x10\x00\x00\x00\x10\x08\x06\x00\x00\x00";
+        let path = lib.save_figure_png("fig_1", png).unwrap();
+        assert!(path.is_file());
+        assert!(lib.figure_image_path("../escape").is_err());
+
+        lib.update_album(|al| {
+            al.projects.push(FigureProject {
+                id: "proj_1".into(),
+                name: "졸업논문".into(),
+                created_at: 10,
+            });
+            al.items.push(SavedFigure {
+                id: "fig_1".into(),
+                project_id: Some("proj_1".into()),
+                paper_id: "pdf-1".into(),
+                paper_title: "Paper A".into(),
+                page: 3,
+                kind: "figure".into(),
+                title: "Fig. 1".into(),
+                caption: "Overview".into(),
+                note: "메모".into(),
+                explanation: "AI 설명".into(),
+                rect: None,
+                width: 16,
+                height: 16,
+                created_at: 20,
+                updated_at: 20,
+            });
+            Ok(())
+        })
+        .unwrap();
+
+        let loaded = lib.album();
+        assert_eq!(loaded.projects.len(), 1);
+        assert_eq!(loaded.items.len(), 1);
+        assert_eq!(loaded.items[0].project_id.as_deref(), Some("proj_1"));
+
+        lib.remove_figure_png("fig_1");
+        assert!(!path.exists());
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

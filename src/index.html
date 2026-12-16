@@ -17,6 +17,7 @@
   <script src="paper-extract.js" defer></script>
   <script src="paper.js" defer></script>
   <script src="paper-anatomy.js" defer></script>
+  <script src="paper-album.js" defer></script>
   <script src="tooltip.js" defer></script>
   <script src="settings.js" defer></script>
   <script src="update.js" defer></script>
@@ -31,6 +32,7 @@
         <button type="button" data-view="ai" title="AI로 논문 찾기" aria-label="AI로 논문 찾기"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.9 9 19.5 11 13.9 13 12 18.5 10.1 13 4.5 11 10.1 9z"/></svg><span>AI 찾기</span></button>
         <button type="button" data-view="search" title="arXiv 검색" aria-label="arXiv 검색"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>검색</span></button>
         <button type="button" data-view="notes" title="기출 노트" aria-label="기출 노트"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 15v-3M12 15V8M16 15v-5"/></svg><span>기출 노트</span></button>
+        <button type="button" data-view="album" title="그림 앨범" aria-label="그림 앨범"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-4.5-4.5a1.5 1.5 0 0 0-2.1 0L7 18"/></svg><span>그림 앨범</span></button>
       </div>
       <div class="rail__end">
       <button id="btn-settings" class="rail__model rail__set" type="button" title="설정" aria-label="설정"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -246,6 +248,43 @@
         </div>
       </section>
 
+      <!-- 그림 앨범: 논문에서 고른 그림·표·수식을 프로젝트별로 모아 둔다 -->
+      <section id="view-album" class="pview" aria-label="그림 앨범">
+        <div class="pview__in nb al">
+          <header class="nb-head al-head">
+            <div class="nb-head__text">
+              <h1 class="nb-title">그림 앨범</h1>
+              <p id="al-lead" class="nb-lead"></p>
+            </div>
+            <div class="nb-head__tools al-head__tools">
+              <label class="t-box t-box--sm al-search-box">
+                <svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input id="al-search" type="search" spellcheck="false" placeholder="제목·메모·논문 검색" aria-label="그림 앨범 검색" />
+              </label>
+              <select id="al-folder" class="nb-select" aria-label="서재 폴더로 좁히기"></select>
+              <select id="al-paper" class="nb-select al-select--paper" aria-label="논문으로 좁히기"></select>
+              <button id="al-new-proj" class="nb-btn nb-btn--primary" type="button">새 프로젝트</button>
+            </div>
+          </header>
+          <div class="al-bar">
+            <div id="al-projects" class="al-projects" role="tablist" aria-label="프로젝트"></div>
+            <div class="al-bar__right">
+              <div id="al-proj-acts" class="al-proj-acts" hidden>
+                <button id="al-proj-rename" class="t-btn t-btn--xs t-btn--grey" type="button">이름 변경</button>
+                <button id="al-proj-del" class="t-btn t-btn--xs t-btn--grey al-btn-danger" type="button">프로젝트 삭제</button>
+              </div>
+              <div id="al-kind" class="nb-seg al-kind" role="group" aria-label="종류">
+                <button type="button" data-kind="all" aria-pressed="true">전체</button>
+                <button type="button" data-kind="figure" aria-pressed="false">그림</button>
+                <button type="button" data-kind="table" aria-pressed="false">표</button>
+                <button type="button" data-kind="equation" aria-pressed="false">수식</button>
+              </div>
+            </div>
+          </div>
+          <div id="al-body"></div>
+        </div>
+      </section>
+
       <!-- PDF 확대·축소 (원본 PDF를 볼 때만) -->
       <div id="pdf-zoom" class="pdf-zoom" role="group" aria-label="PDF 확대·축소">
         <button id="pdf-zoom-out" class="t-iconbtn t-iconbtn--sm" type="button" title="축소 (⌘−)" aria-label="축소"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
@@ -436,7 +475,9 @@
     <!-- 자동 감지된 그림·표 호버 바 (커서 근처에 표시) -->
     <div id="fig-hover" class="fig-hover-bar" hidden>
       <button id="fig-hover-btn" class="fig-hover-btn" type="button"></button>
-      <button id="fig-hover-copy" class="t-iconbtn t-iconbtn--sm fig-hover-copy" type="button" title="이미지 복사" aria-label="이미지 복사"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+      <button id="fig-hover-copy" class="t-iconbtn t-iconbtn--sm fig-hover-copy" type="button" title="클립보드에 이미지 복사" aria-label="이미지 복사"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+      <button id="fig-hover-save" class="t-iconbtn t-iconbtn--sm fig-hover-copy" type="button" title="PNG 이미지로 저장" aria-label="이미지로 저장"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
+      <button id="fig-hover-album" class="t-iconbtn t-iconbtn--sm fig-hover-copy" type="button" title="그림 앨범에 담기" aria-label="앨범에 담기"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1z"/></svg></button>
     </div>
 
     <!-- 드래그로 선택한 영역의 요청 선택 팝오버 -->
@@ -446,7 +487,9 @@
         <button class="t-btn t-btn--xs t-btn--grey" type="button" data-action="summary">핵심 요약</button>
         <button class="t-btn t-btn--xs t-btn--grey" type="button" data-action="symbols">수식·기호 풀이</button>
         <div class="fig-pick__tools">
-          <button id="fig-pick-copy" class="t-iconbtn t-iconbtn--sm" type="button" title="이미지 복사" aria-label="이미지 복사"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+          <button id="fig-pick-copy" class="t-iconbtn t-iconbtn--sm" type="button" title="클립보드에 이미지 복사" aria-label="이미지 복사"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+          <button id="fig-pick-save" class="t-iconbtn t-iconbtn--sm" type="button" title="PNG 이미지로 저장" aria-label="이미지로 저장"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
+          <button id="fig-pick-album" class="t-iconbtn t-iconbtn--sm" type="button" title="그림 앨범에 담기" aria-label="앨범에 담기"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1z"/></svg></button>
           <button id="fig-pick-retry" class="t-iconbtn t-iconbtn--sm" type="button" title="다시 선택" aria-label="다시 선택"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
           <button id="fig-pick-close" class="t-iconbtn t-iconbtn--sm" type="button" title="취소" aria-label="취소"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
@@ -465,6 +508,10 @@
           <span id="fig-page" class="mdet-tag"></span>
         </div>
         <div class="fig-card__acts">
+          <button id="fig-img-copy" class="t-iconbtn t-iconbtn--sm" type="button" title="클립보드에 이미지 복사" aria-label="이미지 복사"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-4.5-4.5a1.5 1.5 0 0 0-2.1 0L7 18"/></svg></button>
+          <button id="fig-img-save" class="t-iconbtn t-iconbtn--sm" type="button" title="PNG 이미지로 저장" aria-label="이미지로 저장"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
+          <button id="fig-album-add" class="t-iconbtn t-iconbtn--sm" type="button" title="그림 앨범에 담기 (AI 설명 포함)" aria-label="앨범에 담기"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1z"/></svg></button>
+          <span class="fig-card__sep" aria-hidden="true"></span>
           <button id="fig-redo" class="t-iconbtn t-iconbtn--sm" type="button" title="다시 설명" aria-label="다시 설명"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
           <button id="fig-copy" class="t-iconbtn t-iconbtn--sm" type="button" title="설명 복사" aria-label="설명 복사"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           <button id="fig-min" class="t-iconbtn t-iconbtn--sm" type="button" title="접기/펼치기" aria-label="접기/펼치기"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
@@ -690,6 +737,135 @@
         <div class="t-dialog__actions">
           <button id="link-cancel" class="t-btn t-btn--grey" type="button">닫기</button>
           <button class="t-btn t-btn--primary" type="submit">열기</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- 그림 앨범에 담기 모달 -->
+    <div id="fig-save-dialog" class="t-overlay" hidden>
+      <form id="fig-save-form" class="t-dialog fig-save-dialog" role="dialog" aria-modal="true" aria-labelledby="fs-heading">
+        <div class="fs-head">
+          <h3 id="fs-heading">그림 앨범에 담기</h3>
+          <button id="fs-close" class="t-iconbtn t-iconbtn--sm" type="button" aria-label="닫기"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <div class="fs-preview">
+          <img id="fs-img" alt="선택한 그림 미리보기" />
+          <div class="fs-meta">
+            <span id="fs-source" class="fs-source"></span>
+            <span id="fs-page" class="mdet-tag"></span>
+          </div>
+        </div>
+        <div class="fs-field">
+          <label class="t-label" for="fs-title">제목</label>
+          <label class="t-box">
+            <input id="fs-title" type="text" maxlength="120" autocomplete="off" placeholder="예: Fig. 1 전체 아키텍처" />
+          </label>
+        </div>
+        <div class="fs-field">
+          <div class="fs-label-row">
+            <label class="t-label" for="fs-project">프로젝트</label>
+            <button id="fs-new-toggle" class="t-textlink" type="button">+ 새 프로젝트</button>
+          </div>
+          <select id="fs-project" class="t-select"></select>
+          <label id="fs-new-wrap" class="t-box" hidden>
+            <input id="fs-new-name" type="text" maxlength="60" autocomplete="off" placeholder="새 프로젝트 이름 (예: 졸업논문, 중간발표)" />
+          </label>
+        </div>
+        <div class="fs-field">
+          <label class="t-label" for="fs-note">메모 <span class="fs-opt">(선택)</span></label>
+          <textarea id="fs-note" class="fs-textarea" rows="3" maxlength="8000" placeholder="이 그림을 왜 담았는지, 어떤 아이디어를 참고할지 적어 두세요"></textarea>
+        </div>
+        <label id="fs-exp-row" class="fs-check" hidden>
+          <input id="fs-inc-exp" type="checkbox" checked />
+          <span>현재 AI 그림 설명도 함께 저장</span>
+        </label>
+        <p id="fs-error" class="t-help t-help--err" hidden></p>
+        <div class="t-dialog__actions">
+          <button id="fs-cancel" class="t-btn t-btn--grey" type="button">취소</button>
+          <button id="fs-submit" class="t-btn t-btn--primary" type="submit">앨범에 담기</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- 그림 앨범 상세 보기 · 편집 모달 -->
+    <div id="al-detail-dialog" class="t-overlay" hidden>
+      <div class="t-modal al-detail" role="dialog" aria-modal="true" aria-labelledby="ad-heading">
+        <div class="al-detail__head">
+          <div class="al-detail__htitle">
+            <h3 id="ad-heading">그림 상세</h3>
+            <span id="ad-badge" class="mdet-tag"></span>
+          </div>
+          <div class="al-detail__hacts">
+            <button id="ad-copy-img" class="t-btn t-btn--xs t-btn--grey" type="button">이미지 복사</button>
+            <button id="ad-save-img" class="t-btn t-btn--xs t-btn--grey" type="button">PNG 저장</button>
+            <button id="ad-open-paper" class="t-btn t-btn--xs t-btn--grey" type="button" hidden>원본 페이지</button>
+            <button id="ad-close" class="t-iconbtn t-iconbtn--sm" type="button" aria-label="닫기"><svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+          </div>
+        </div>
+        <div class="al-detail__body">
+          <div class="al-detail__stage">
+            <button id="ad-img-btn" class="al-detail__imgbtn" type="button" aria-label="이미지 확대 또는 축소">
+              <img id="ad-img" alt="저장된 그림" />
+            </button>
+            <div class="al-detail__source">
+              <strong id="ad-paper-title" lang="en"></strong>
+              <span id="ad-meta-line"></span>
+            </div>
+            <p id="ad-caption" class="al-detail__caption" lang="en" hidden></p>
+          </div>
+          <form id="ad-form" class="al-detail__side">
+            <div class="fs-field">
+              <label class="t-label" for="ad-title">제목</label>
+              <label class="t-box">
+                <input id="ad-title" type="text" maxlength="120" autocomplete="off" />
+              </label>
+            </div>
+            <div class="fs-field">
+              <div class="fs-label-row">
+                <label class="t-label" for="ad-project">프로젝트</label>
+                <button id="ad-new-toggle" class="t-textlink" type="button">+ 새 프로젝트</button>
+              </div>
+              <select id="ad-project" class="t-select"></select>
+              <label id="ad-new-wrap" class="t-box" hidden>
+                <input id="ad-new-name" type="text" maxlength="60" autocomplete="off" placeholder="새 프로젝트 이름" />
+              </label>
+            </div>
+            <div class="fs-field">
+              <label class="t-label" for="ad-note">메모</label>
+              <textarea id="ad-note" class="fs-textarea" rows="4" maxlength="8000" placeholder="메모를 적어 두세요"></textarea>
+            </div>
+            <div class="ad-exp">
+              <div class="fs-label-row">
+                <span class="t-label">AI 그림 설명</span>
+                <div class="ad-exp__acts">
+                  <button id="ad-exp-copy" class="t-textlink" type="button" hidden>복사</button>
+                  <button id="ad-exp-edit-btn" class="t-textlink" type="button">편집</button>
+                </div>
+              </div>
+              <div id="ad-exp-view" class="ad-exp__view answer markdown-body"></div>
+              <textarea id="ad-exp-input" class="fs-textarea ad-exp__input" rows="6" maxlength="30000" placeholder="AI 그림 설명을 직접 적거나 수정할 수 있어요" hidden></textarea>
+            </div>
+            <div class="al-detail__foot">
+              <button id="ad-delete" class="t-btn t-btn--sm t-btn--grey al-btn-danger" type="button">앨범에서 삭제</button>
+              <button id="ad-save" class="t-btn t-btn--sm t-btn--primary" type="submit">변경 저장</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- 프로젝트 만들기 / 이름 변경 모달 -->
+    <div id="al-proj-dialog" class="t-overlay" hidden>
+      <form id="al-proj-form" class="t-dialog al-proj-dialog" role="dialog" aria-modal="true" aria-labelledby="ap-title">
+        <h3 id="ap-title">새 프로젝트</h3>
+        <p id="ap-desc">그림을 모아 둘 프로젝트 이름을 입력해 주세요</p>
+        <label class="t-box t-box--lg">
+          <input id="ap-input" type="text" maxlength="60" autocomplete="off" placeholder="예: 졸업논문, CVPR 레퍼런스, 발표자료" />
+        </label>
+        <p id="ap-error" class="t-help t-help--err" hidden></p>
+        <div class="t-dialog__actions">
+          <button id="ap-cancel" class="t-btn t-btn--grey" type="button">취소</button>
+          <button id="ap-submit" class="t-btn t-btn--primary" type="submit">만들기</button>
         </div>
       </form>
     </div>

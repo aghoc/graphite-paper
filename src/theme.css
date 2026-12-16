@@ -1070,8 +1070,12 @@ mark.hit.current { background: #ffd60a; color: #000; }
 [data-style=codex] .settings-modal,
 [data-style=codex][data-theme=dark] .settings-modal,
 [data-style=codex] .model-modal,
-[data-style=codex] .guide-modal {
+[data-style=codex] .guide-modal,
+[data-style=codex] .al-detail {
   background: var(--tc-surface-overlay);
+}
+[data-style=codex] .al-detail__stage {
+  background: var(--tc-glass-2);
 }
 [data-style=codex] .settings-head,
 [data-style=codex] .model-modal__head,
@@ -1140,7 +1144,7 @@ html[data-flavor=aside][data-theme=dark] {
 /* 스퀴클 모서리 ×1.4 */
 [data-flavor=aside] :where(.t-box) { border-radius: 14px; }
 [data-flavor=aside] :where(.linkcard, .card, .hit, .license, .mdet-card, .style-card) { border-radius: 22px; box-shadow: inset 0 0 0 1px var(--tc-border); }
-[data-flavor=aside] :where(.t-modal, .t-dialog, .settings-modal, .model-modal, .guide-modal) { border-radius: 28px; }
+[data-flavor=aside] :where(.t-modal, .t-dialog, .settings-modal, .model-modal, .guide-modal, .al-detail) { border-radius: 28px; }
 [data-flavor=aside] .t-popover { border-radius: 22px; }
 [data-flavor=aside] .t-side a, [data-flavor=aside] .tree-row { border-radius: 11px; }
 [data-flavor=aside] .rail__nav button, [data-flavor=aside] .rail__model { border-radius: 17px; }

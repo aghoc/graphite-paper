@@ -133,7 +133,7 @@ fn local_asset_url(app: &AppHandle, base_dir: &Path, src: &str) -> Option<String
 }
 
 /// 프론트엔드의 `convertFileSrc()`와 같은 규칙
-fn asset_url(p: &Path) -> String {
+pub(crate) fn asset_url(p: &Path) -> String {
     let enc = urlencoding::encode(&p.to_string_lossy()).into_owned();
     if cfg!(any(windows, target_os = "android")) {
         format!("http://asset.localhost/{enc}")
@@ -509,7 +509,11 @@ pub fn run() {
         .setup(|app| {
             // 논문 서재·모델 설정: <앱 데이터>/papers, <앱 데이터>/settings.json·keys.json
             let data = app.path().app_data_dir()?;
-            app.manage(std::sync::Arc::new(paper::commands::AppState::new(data.join("papers"))?));
+            let papers_dir = data.join("papers");
+            let figures_dir = papers_dir.join("figures");
+            let _ = fs::create_dir_all(&figures_dir);
+            let _ = app.asset_protocol_scope().allow_directory(&figures_dir, false);
+            app.manage(std::sync::Arc::new(paper::commands::AppState::new(papers_dir)?));
             if let Some(p) = cli_path() {
                 *app.state::<AppState>().pending.lock().unwrap() = Some(p);
             }
@@ -579,6 +583,15 @@ pub fn run() {
             paper::commands::notebook_add_pick,
             paper::commands::notebook_remove,
             paper::commands::notebook_insight,
+            paper::commands::figure_save_image,
+            paper::commands::figure_copy_image,
+            paper::commands::figure_album_list,
+            paper::commands::figure_album_save,
+            paper::commands::figure_album_update,
+            paper::commands::figure_album_delete,
+            paper::commands::figure_project_create,
+            paper::commands::figure_project_rename,
+            paper::commands::figure_project_delete,
             render_markdown,
             save_file,
             set_guard,

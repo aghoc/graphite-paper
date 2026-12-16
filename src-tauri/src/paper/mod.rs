@@ -3,6 +3,7 @@
 //! 모델 연결(llm: Claude Code·Codex CLI, API)을 맡는다. 화면이 부르는 명령은 commands.
 //! 모듈은 OpenPaper(MIT)에서 가져와 고쳐 쓴다. 출처와 고친 점은 licenses/openpaper/NOTICE.md.
 
+pub mod album;
 pub mod anatomy;
 pub mod arxiv;
 // ask_paper·ask는 OpenPaper의 개발용 CLI(probe)가 쓰던 함수라 앱에서는 안 쓴다.

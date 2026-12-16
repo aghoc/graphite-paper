@@ -53,6 +53,10 @@ const ICON = {
   chev: '<path d="m9 6 6 6-6 6"/>',
   edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  bookmark: '<path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1z"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-4.5-4.5a1.5 1.5 0 0 0-2.1 0L7 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
 };
 const ico = (name, cls = "") => `<svg class="t-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
 const spinner = (cls = "") => `<svg class="t-spin ${cls}" viewBox="0 0 66 66" aria-hidden="true"><circle cx="33" cy="33" r="28"/></svg>`;
@@ -73,7 +77,7 @@ const looksLikePaperLink = (s) => {
 
 /** 논문 상태. state.doc(main.js)은 화면 공통 정보, P는 논문 기능 정보 */
 const P = {
-  view: "doc",               // doc | ai | search | roadmap | notes
+  view: "doc",               // doc | ai | search | roadmap | notes | album
   lang: "ko",
   langs: [],
   papers: [],                // 서재 (library_list)
@@ -107,7 +111,10 @@ const loading = {
 function setView(view) {
   P.view = view;
   app.dataset.view = view;
-  if (view !== "doc") search.close();
+  if (view !== "doc") {
+    search.close();
+    if (typeof figure !== "undefined") { figure.setHover(null); figure.closePick(); }
+  }
   if (app.classList.contains("toc-overlay") && !app.classList.contains("toc-hidden")) {
     setTocOpen(false, { remember: false });
   }
@@ -762,6 +769,7 @@ const pdfView = {
     figure.detectAll(pages, () => this.pages === pages);
     this.mountLinks(pages, () => this.pages === pages);
     if (typeof anView !== "undefined") anView.afterSettle();
+    if (typeof album !== "undefined") album.afterSettle();
   },
   backState: null,
   backTimer: 0,
@@ -1043,6 +1051,24 @@ const pdfView = {
     flash.style.height = `calc(var(--scale-factor) * 44px)`;
     pg.box.appendChild(flash);
     setTimeout(() => flash.remove(), 1600);
+  },
+  /** 지정한 PDF 페이지(1부터)와 선택 사각형 위치로 이동해 잠시 표시한다 */
+  gotoPage(pageNum, rect = null) {
+    const idx = Math.max(0, Math.min(this.pages.length - 1, (Number(pageNum) || 1) - 1));
+    const pg = this.pages[idx];
+    if (!pg) return;
+    const r = pg.box.getBoundingClientRect();
+    const ratio = r.height / pg.base.height;
+    const vr = viewer.getBoundingClientRect();
+    const yOff = rect && Number.isFinite(rect.y) ? rect.y * ratio : 0;
+    viewer.scrollTop = Math.max(0, viewer.scrollTop + r.top - vr.top + yOff - vr.height * 0.16);
+    if (rect && rect.w > 0 && rect.h > 0) {
+      figure.placePin(pg, rect.x, rect.y, rect.w, rect.h);
+      clearTimeout(this._pinTimer);
+      this._pinTimer = setTimeout(() => {
+        if (figure.card.hidden && !figure.pending) figure.clearPin();
+      }, 2800);
+    }
   },
   /** PDF에 목차가 없으면 논문의 절 제목으로 목차를 만든다 */
   headingToc(pages) {
@@ -1559,6 +1585,7 @@ function renderPapers() {
   } else {
     for (const m of uncat) list.appendChild(paperItemEl(m));
   }
+  if (P.view === "album" && typeof album !== "undefined") album.render();
 }
 
 $("btn-new-folder").addEventListener("click", () => folderOps.startCreate());
@@ -1831,7 +1858,7 @@ $("btn-roadmap").addEventListener("click", () => P.doc && isPaper() && roadmap.s
 /** main.js의 updateChrome이 부른다: 제목줄·사이드바를 논문 화면에 맞춘다 */
 function paperChrome() {
   app.classList.toggle("is-paper", isPaper());
-  const titles = { ai: "AI로 논문 찾기", search: "arXiv 검색", roadmap: "읽기 로드맵", notes: "기출 노트" };
+  const titles = { ai: "AI로 논문 찾기", search: "arXiv 검색", roadmap: "읽기 로드맵", notes: "기출 노트", album: "그림 앨범" };
   if (P.view !== "doc") {
     $("doc-name").textContent = titles[P.view];
     $("doc-name").title = "";
@@ -3385,20 +3412,113 @@ const figure = {
     });
   },
 
-  async copyRegion(reg) {
-    const pg = pdfView.pages[reg.pageIdx];
-    if (!pg) return;
-    const pr = pg.box.getBoundingClientRect();
-    const ratio = pr.width / pg.base.width;
-    const cropped = await this.crop(reg.pageIdx, reg.x * ratio, reg.y * ratio, reg.w * ratio, reg.h * ratio);
-    if (!cropped?.dataUrl) return;
+  defaultFileName(meta = null) {
+    const clean = (s, max) =>
+      String(s ?? "")
+        .replace(/[\\/:*?"<>|\r\n]+/g, " ")
+        .replace(/\s+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, max);
+    const paperPart = clean(meta?.paperTitle ?? P.doc?.title ?? "", 36);
+    const labelPart = clean(meta?.label ?? "", 28);
+    const pagePart = meta?.page ? `p${meta.page}` : "";
+    const base = [paperPart, labelPart || (meta?.kind === "equation" ? "equation" : meta?.kind === "table" ? "table" : "figure"), pagePart]
+      .filter(Boolean)
+      .join("_") || "figure";
+    return `${base}.png`;
+  },
+
+  async copyImageB64(b64, dataUrl = null) {
+    if (!b64) { toast("이미지를 복사하지 못했어요"); return false; }
+    if (T) {
+      try {
+        await invoke("figure_copy_image", { imageB64: b64 });
+        toast("이미지를 클립보드에 복사했어요");
+        return true;
+      } catch { /* 웹 API로 폴백 */ }
+    }
     try {
-      const blob = await (await fetch(cropped.dataUrl)).blob();
+      const url = dataUrl || `data:image/png;base64,${b64}`;
+      const blob = await (await fetch(url)).blob();
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      toast("이미지를 복사했어요");
+      toast("이미지를 클립보드에 복사했어요");
+      return true;
     } catch {
       toast("이미지를 복사하지 못했어요");
+      return false;
     }
+  },
+
+  async saveImageB64(b64, defaultName = "figure.png", dataUrl = null) {
+    if (!b64) { toast("이미지를 저장하지 못했어요"); return false; }
+    if (T?.dialog?.save) {
+      const path = await T.dialog.save({
+        title: "그림을 PNG로 저장",
+        defaultPath: defaultName,
+        filters: [{ name: "PNG 이미지", extensions: ["png"] }],
+      });
+      if (typeof path !== "string" || !path) return false;
+      try {
+        await invoke("figure_save_image", { path, imageB64: b64 });
+        toast("PNG 이미지로 저장했어요");
+        return true;
+      } catch (e) {
+        toast(koText(e));
+        return false;
+      }
+    }
+    try {
+      const a = document.createElement("a");
+      a.href = dataUrl || `data:image/png;base64,${b64}`;
+      a.download = defaultName;
+      a.click();
+      toast("PNG 이미지로 저장했어요");
+      return true;
+    } catch {
+      toast("이미지를 저장하지 못했어요");
+      return false;
+    }
+  },
+
+  async cropRegion(reg) {
+    const pg = pdfView.pages[reg.pageIdx];
+    if (!pg) return null;
+    const pr = pg.box.getBoundingClientRect();
+    const ratio = pr.width / pg.base.width;
+    return this.crop(reg.pageIdx, reg.x * ratio, reg.y * ratio, reg.w * ratio, reg.h * ratio);
+  },
+
+  async copyRegion(reg) {
+    const cropped = await this.cropRegion(reg);
+    if (!cropped?.b64) { toast("이미지를 복사하지 못했어요"); return; }
+    await this.copyImageB64(cropped.b64, cropped.dataUrl);
+  },
+
+  async saveRegion(reg) {
+    this.setHover(null);
+    const cropped = await this.cropRegion(reg);
+    if (!cropped?.b64) { toast("이미지를 저장하지 못했어요"); return; }
+    const name = this.defaultFileName({ label: reg.label, page: reg.pageIdx + 1, kind: reg.kind });
+    await this.saveImageB64(cropped.b64, name, cropped.dataUrl);
+  },
+
+  async albumRegion(reg) {
+    this.setHover(null);
+    const cropped = await this.cropRegion(reg);
+    if (!cropped?.b64) { toast("선택한 영역을 잘라내지 못했어요"); return; }
+    if (typeof album === "undefined") return;
+    album.openSaveDialog({
+      imageB64: cropped.b64,
+      dataUrl: cropped.dataUrl,
+      paperId: isPaper() ? P.doc.id : "",
+      paperTitle: isPaper() ? P.doc.title : "",
+      page: reg.pageIdx + 1,
+      kind: reg.kind || "figure",
+      label: reg.label && reg.label !== "그림" && reg.label !== "수식" ? reg.label : "",
+      caption: reg.caption || "",
+      rect: { x: reg.x, y: reg.y, w: reg.w, h: reg.h },
+      explanation: "",
+    });
   },
 
   setMode(on) {
@@ -3523,14 +3643,71 @@ const figure = {
     if (!p) return;
     const cropped = await p.cropPromise;
     this.closePick();
-    if (!cropped?.dataUrl) { toast("이미지를 복사하지 못했어요"); return; }
-    try {
-      const blob = await (await fetch(cropped.dataUrl)).blob();
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      toast("이미지를 복사했어요");
-    } catch {
-      toast("이미지를 복사하지 못했어요");
-    }
+    if (!cropped?.b64) { toast("이미지를 복사하지 못했어요"); return; }
+    await this.copyImageB64(cropped.b64, cropped.dataUrl);
+  },
+
+  async savePending() {
+    const p = this.pending;
+    if (!p) return;
+    const cropped = await p.cropPromise;
+    this.closePick();
+    if (!cropped?.b64) { toast("이미지를 저장하지 못했어요"); return; }
+    const name = this.defaultFileName({ label: p.hit?.label, page: p.pageIdx + 1, kind: p.hit?.kind ?? "region" });
+    await this.saveImageB64(cropped.b64, name, cropped.dataUrl);
+  },
+
+  async albumPending() {
+    const p = this.pending;
+    if (!p) return;
+    const cropped = await p.cropPromise;
+    this.closePick();
+    if (!cropped?.b64) { toast("선택한 영역을 잘라내지 못했어요"); return; }
+    if (typeof album === "undefined") return;
+    const lbl = p.hit?.label && p.hit.label !== "그림" && p.hit.label !== "수식" ? p.hit.label : "";
+    album.openSaveDialog({
+      imageB64: cropped.b64,
+      dataUrl: cropped.dataUrl,
+      paperId: isPaper() ? P.doc.id : "",
+      paperTitle: isPaper() ? P.doc.title : "",
+      page: p.pageIdx + 1,
+      kind: p.hit?.kind ?? "region",
+      label: lbl,
+      caption: p.hit?.caption ?? "",
+      rect: { x: p.bx, y: p.by, w: p.bw, h: p.bh },
+      explanation: "",
+    });
+  },
+
+  async copyCardImage() {
+    if (!this.imageB64) return;
+    await this.copyImageB64(this.imageB64, this.dataUrl);
+  },
+
+  async saveCardImage() {
+    if (!this.imageB64) return;
+    const name = this.defaultFileName({ label: this.label, page: this.page, kind: this.kind });
+    await this.saveImageB64(this.imageB64, name, this.dataUrl);
+  },
+
+  albumCard() {
+    if (!this.imageB64 || typeof album === "undefined") return;
+    const explanation = this.messages
+      .filter((m) => m.role === "assistant" && m.text)
+      .map((m) => m.text.trim())
+      .join("\n\n---\n\n");
+    album.openSaveDialog({
+      imageB64: this.imageB64,
+      dataUrl: this.dataUrl,
+      paperId: isPaper() ? P.doc.id : "",
+      paperTitle: isPaper() ? P.doc.title : "",
+      page: this.page || 1,
+      kind: this.kind || "figure",
+      label: this.label || "",
+      caption: this.caption || "",
+      rect: this.rect,
+      explanation,
+    });
   },
 
   close() {
@@ -3639,8 +3816,10 @@ const figure = {
 
   openCardWithCrop(pageIdx, bx, by, bw, bh, cropped, meta = null, question = null) {
     this.imageB64 = cropped.b64;
+    this.dataUrl = cropped.dataUrl;
     this.mime = cropped.mime;
     this.page = pageIdx + 1;
+    this.rect = { x: bx, y: by, w: bw, h: bh };
     this.kind = meta?.kind ?? "region";
     const isEq = this.kind === "equation";
     this.label = meta?.label && meta.label !== "그림" && meta.label !== "수식" ? meta.label : "";
@@ -3856,6 +4035,14 @@ $("fig-hover-copy").addEventListener("click", (e) => {
   e.stopPropagation();
   if (figure.hoverReg) figure.copyRegion(figure.hoverReg);
 });
+$("fig-hover-save").addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (figure.hoverReg) figure.saveRegion(figure.hoverReg);
+});
+$("fig-hover-album").addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (figure.hoverReg) figure.albumRegion(figure.hoverReg);
+});
 figure.hoverBar.addEventListener("pointerleave", (e) => {
   if (e.relatedTarget && content.contains(e.relatedTarget)) return;
   figure.setHover(null);
@@ -3885,6 +4072,8 @@ $("fig-pick-form").addEventListener("submit", (e) => {
   figure.commitPick(q);
 });
 $("fig-pick-copy").addEventListener("click", () => figure.copyPending());
+$("fig-pick-save").addEventListener("click", () => figure.savePending());
+$("fig-pick-album").addEventListener("click", () => figure.albumPending());
 $("fig-pick-retry").addEventListener("click", () => figure.setMode(true));
 $("fig-pick-close").addEventListener("click", () => figure.closePick());
 document.addEventListener("pointerdown", (e) => {
@@ -3914,6 +4103,9 @@ window.addEventListener("pointerup", () => { figMove = null; });
 $("fig-close").addEventListener("click", () => figure.close());
 $("fig-min").addEventListener("click", () => figure.card.classList.toggle("is-min"));
 $("fig-preview-btn").addEventListener("click", () => $("fig-preview-btn").classList.toggle("is-zoomed"));
+$("fig-img-copy").addEventListener("click", () => figure.copyCardImage());
+$("fig-img-save").addEventListener("click", () => figure.saveCardImage());
+$("fig-album-add").addEventListener("click", () => figure.albumCard());
 $("fig-redo").addEventListener("click", () => figure.run(null));
 $("fig-copy").addEventListener("click", () => {
   const txt = figure.messages.filter((m) => m.role === "assistant" && m.text).map((m) => m.text).join("\n\n---\n\n");
@@ -4186,6 +4378,7 @@ document.querySelectorAll(".papers-nav button[data-view]").forEach((b) =>
     setView(b.dataset.view);
     if (b.dataset.view === "ai") ai.render();
     if (b.dataset.view === "notes" && typeof notes !== "undefined") notes.load();
+    if (b.dataset.view === "album" && typeof album !== "undefined") album.load();
   }));
 
 // ───────────────────────── 시작 ─────────────────────────

@@ -7,13 +7,20 @@ use crate::paper::lang::{self, Lang, LangInfo};
 use crate::paper::library::{ChatThread, Folder, Library, Meta};
 use crate::paper::model::{self, Doc};
 use crate::paper::translate::Mode;
-use crate::paper::{anatomy, arxiv, notebook, ask, llm, pdf, recommend, roadmap, search, translate};
+use crate::paper::{album, anatomy, arxiv, ask, llm, notebook, pdf, recommend, roadmap, search, translate};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use tauri::State;
+use tauri::{Manager, State};
+
+static ALBUM_SEQ: AtomicU64 = AtomicU64::new(1);
+
+fn next_album_id(prefix: &str) -> String {
+    let seq = ALBUM_SEQ.fetch_add(1, Ordering::Relaxed);
+    format!("{prefix}_{}_{seq}", now_ms())
+}
 
 const WORKERS: usize = 3;
 
@@ -782,6 +789,425 @@ pub fn notebook_remove(state: State<'_, Arc<AppState>>, id: String) -> Result<()
         nb.insights.retain(|i| i.id != id);
     })?;
     Ok(())
+}
+
+// ───────────────────────── Figure 저장 · 복사 · 앨범 ─────────────────────────
+
+fn figure_png_bytes(
+    state: &AppState,
+    image_b64: Option<&str>,
+    figure_id: Option<&str>,
+) -> Result<Vec<u8>, String> {
+    if let Some(b64) = image_b64 {
+        return album::decode_png_b64(b64);
+    }
+    if let Some(id) = figure_id {
+        let path = state.library.figure_image_path(id)?;
+        let bytes = std::fs::read(&path).map_err(|_| "저장된 그림 파일을 찾지 못했어요.".to_string())?;
+        album::validate_png_bytes(&bytes)?;
+        return Ok(bytes);
+    }
+    Err("이미지가 비어 있어요.".into())
+}
+
+fn figure_view(app: &tauri::AppHandle, state: &AppState, fig: album::SavedFigure) -> album::SavedFigureView {
+    let image_url = state
+        .library
+        .figure_image_path(&fig.id)
+        .ok()
+        .and_then(|p| p.canonicalize().ok())
+        .map(|p| {
+            let _ = app.asset_protocol_scope().allow_file(&p);
+            crate::asset_url(&p)
+        })
+        .unwrap_or_default();
+    album::SavedFigureView {
+        figure: fig,
+        image_url,
+    }
+}
+
+/// 선택한 Figure나 앨범에 담긴 Figure를 사용자가 고른 경로에 PNG로 저장한다.
+#[tauri::command]
+pub async fn figure_save_image(
+    state: State<'_, Arc<AppState>>,
+    path: String,
+    image_b64: Option<String>,
+    figure_id: Option<String>,
+) -> Result<(), String> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let bytes = figure_png_bytes(&state, image_b64.as_deref(), figure_id.as_deref())?;
+        let mut target = PathBuf::from(path.trim());
+        if target.as_os_str().is_empty() {
+            return Err("저장할 파일 경로가 비어 있어요.".into());
+        }
+        if target.extension().is_none() {
+            target.set_extension("png");
+        }
+        std::fs::write(&target, &bytes).map_err(|e| format!("이미지를 저장하지 못했어요: {e}"))
+    })
+    .await
+}
+
+/// PNG 바이트를 OS 클립보드에 이미지로 복사한다 (WKWebView 제스처 만료 우회).
+#[tauri::command]
+pub async fn figure_copy_image(
+    state: State<'_, Arc<AppState>>,
+    image_b64: Option<String>,
+    figure_id: Option<String>,
+) -> Result<(), String> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let bytes = figure_png_bytes(&state, image_b64.as_deref(), figure_id.as_deref())?;
+        copy_png_to_clipboard(&bytes)
+    })
+    .await
+}
+
+fn copy_png_to_clipboard(bytes: &[u8]) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let tmp = std::env::temp_dir().join(format!(
+            "graphite-paper-clip-{}-{}.png",
+            std::process::id(),
+            ALBUM_SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::write(&tmp, bytes).map_err(|_| "임시 이미지를 만들지 못했어요.".to_string())?;
+        let escaped = tmp
+            .to_string_lossy()
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"");
+        let script = format!(
+            "set the clipboard to (read (POSIX file \"{escaped}\") as «class PNGf»)"
+        );
+        let status = std::process::Command::new("osascript")
+            .args(["-e", &script])
+            .status();
+        let _ = std::fs::remove_file(&tmp);
+        match status {
+            Ok(s) if s.success() => Ok(()),
+            _ => Err("클립보드에 이미지를 복사하지 못했어요.".into()),
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let tmp = std::env::temp_dir().join(format!(
+            "graphite-paper-clip-{}-{}.png",
+            std::process::id(),
+            ALBUM_SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::write(&tmp, bytes).map_err(|_| "임시 이미지를 만들지 못했어요.".to_string())?;
+        let escaped = tmp.to_string_lossy().replace('\'', "''");
+        let ps = format!(
+            "Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; $img = [System.Drawing.Image]::FromFile('{escaped}'); [System.Windows.Forms.Clipboard]::SetImage($img); $img.Dispose()"
+        );
+        let status = std::process::Command::new("powershell")
+            .creation_flags(CREATE_NO_WINDOW)
+            .args(["-NoProfile", "-STA", "-Command", &ps])
+            .status();
+        let _ = std::fs::remove_file(&tmp);
+        match status {
+            Ok(s) if s.success() => Ok(()),
+            _ => Err("클립보드에 이미지를 복사하지 못했어요.".into()),
+        }
+    }
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    {
+        use std::io::Write;
+        for (cmd, args) in [
+            ("wl-copy", &["--type", "image/png"][..]),
+            ("xclip", &["-selection", "clipboard", "-t", "image/png"][..]),
+        ] {
+            if let Ok(mut child) = std::process::Command::new(cmd)
+                .args(args)
+                .stdin(std::process::Stdio::piped())
+                .spawn()
+            {
+                if let Some(mut stdin) = child.stdin.take() {
+                    let _ = stdin.write_all(bytes);
+                }
+                if child.wait().is_ok_and(|s| s.success()) {
+                    return Ok(());
+                }
+            }
+        }
+        Err("클립보드에 이미지를 복사하지 못했어요.".into())
+    }
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveFigureInput {
+    pub image_b64: String,
+    #[serde(default)]
+    pub project_id: Option<String>,
+    #[serde(default)]
+    pub new_project_name: Option<String>,
+    #[serde(default)]
+    pub paper_id: String,
+    #[serde(default)]
+    pub paper_title: String,
+    pub page: u32,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub caption: String,
+    #[serde(default)]
+    pub note: String,
+    #[serde(default)]
+    pub explanation: String,
+    #[serde(default)]
+    pub rect: Option<album::FigureRect>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateFigureInput {
+    pub id: String,
+    /// Some("")이면 미분류, Some(id)이면 해당 프로젝트, None이면 변경 안 함
+    #[serde(default)]
+    pub project_id: Option<String>,
+    #[serde(default)]
+    pub new_project_name: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
+    #[serde(default)]
+    pub explanation: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveFigureResult {
+    pub item: album::SavedFigureView,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub created_project: Option<album::FigureProject>,
+}
+
+#[tauri::command]
+pub async fn figure_album_list(
+    app: tauri::AppHandle,
+    state: State<'_, Arc<AppState>>,
+) -> Result<album::FigureAlbumView, String> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let dir = state.library.figures_dir();
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = app.asset_protocol_scope().allow_directory(&dir, false);
+        let data = state.library.album();
+        let items = data
+            .items
+            .into_iter()
+            .map(|fig| figure_view(&app, &state, fig))
+            .collect();
+        Ok(album::FigureAlbumView {
+            projects: data.projects,
+            items,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn figure_album_save(
+    app: tauri::AppHandle,
+    state: State<'_, Arc<AppState>>,
+    input: SaveFigureInput,
+) -> Result<SaveFigureResult, String> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let bytes = album::decode_png_b64(&input.image_b64)?;
+        let (width, height) = album::png_dimensions(&bytes);
+        let now = now_ms();
+        let id = next_album_id("fig");
+        let kind = album::clean_kind(&input.kind);
+        let fallback_title = match kind.as_str() {
+            "table" => format!("p.{} 표", input.page.max(1)),
+            "equation" => format!("p.{} 수식", input.page.max(1)),
+            _ => format!("p.{} 그림", input.page.max(1)),
+        };
+
+        state.library.save_figure_png(&id, &bytes)?;
+
+        let result = state.library.update_album(|al| {
+            let mut created_project = None;
+            let project_id = if let Some(raw_name) = input.new_project_name.as_deref() {
+                let name = album::clean_project_name(raw_name)?;
+                let proj = album::FigureProject {
+                    id: next_album_id("proj"),
+                    name,
+                    created_at: now,
+                };
+                let pid = proj.id.clone();
+                al.projects.push(proj.clone());
+                created_project = Some(proj);
+                Some(pid)
+            } else {
+                input
+                    .project_id
+                    .as_deref()
+                    .filter(|pid| al.projects.iter().any(|p| p.id == *pid))
+                    .map(String::from)
+            };
+
+            let fig = album::SavedFigure {
+                id: id.clone(),
+                project_id,
+                paper_id: album::clean_text(&input.paper_id, 100),
+                paper_title: album::clean_text(&input.paper_title, 240),
+                page: input.page.max(1),
+                kind,
+                title: album::clean_title(&input.title, &fallback_title),
+                caption: album::clean_text(&input.caption, 2000),
+                note: album::clean_text(&input.note, 8000),
+                explanation: album::clean_text(&input.explanation, 30000),
+                rect: input.rect,
+                width,
+                height,
+                created_at: now,
+                updated_at: now,
+            };
+            al.items.insert(0, fig.clone());
+            Ok((fig, created_project))
+        });
+
+        match result {
+            Ok((fig, created_project)) => Ok(SaveFigureResult {
+                item: figure_view(&app, &state, fig),
+                created_project,
+            }),
+            Err(e) => {
+                state.library.remove_figure_png(&id);
+                Err(e)
+            }
+        }
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn figure_album_update(
+    app: tauri::AppHandle,
+    state: State<'_, Arc<AppState>>,
+    input: UpdateFigureInput,
+) -> Result<SaveFigureResult, String> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let now = now_ms();
+        let (fig, created_project) = state.library.update_album(|al| {
+            let mut created_project = None;
+            let new_pid: Option<Option<String>> = if let Some(raw_name) = input.new_project_name.as_deref() {
+                let name = album::clean_project_name(raw_name)?;
+                let proj = album::FigureProject {
+                    id: next_album_id("proj"),
+                    name,
+                    created_at: now,
+                };
+                let pid = proj.id.clone();
+                al.projects.push(proj.clone());
+                created_project = Some(proj);
+                Some(Some(pid))
+            } else {
+                input.project_id.as_deref().map(|s| {
+                    let t = s.trim();
+                    if t.is_empty() { None } else { Some(t.to_string()) }
+                })
+            };
+
+            let valid_projects: std::collections::HashSet<String> =
+                al.projects.iter().map(|p| p.id.clone()).collect();
+            let it = al
+                .items
+                .iter_mut()
+                .find(|x| x.id == input.id)
+                .ok_or_else(|| "그림을 찾지 못했어요.".to_string())?;
+
+            if let Some(pid_opt) = new_pid {
+                it.project_id = pid_opt.filter(|pid| valid_projects.contains(pid));
+            }
+            if let Some(title) = input.title.as_deref() {
+                let fallback = it.title.clone();
+                it.title = album::clean_title(title, &fallback);
+            }
+            if let Some(note) = input.note.as_deref() {
+                it.note = album::clean_text(note, 8000);
+            }
+            if let Some(exp) = input.explanation.as_deref() {
+                it.explanation = album::clean_text(exp, 30000);
+            }
+            it.updated_at = now;
+            Ok((it.clone(), created_project))
+        })?;
+        Ok(SaveFigureResult {
+            item: figure_view(&app, &state, fig),
+            created_project,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn figure_album_delete(state: State<'_, Arc<AppState>>, id: String) -> Result<(), String> {
+    state.library.update_album(|al| {
+        al.items.retain(|it| it.id != id);
+        Ok(())
+    })?;
+    state.library.remove_figure_png(&id);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn figure_project_create(
+    state: State<'_, Arc<AppState>>,
+    name: String,
+) -> Result<album::FigureProject, String> {
+    let clean = album::clean_project_name(&name)?;
+    let proj = album::FigureProject {
+        id: next_album_id("proj"),
+        name: clean,
+        created_at: now_ms(),
+    };
+    state.library.update_album(|al| {
+        al.projects.push(proj.clone());
+        Ok(proj)
+    })
+}
+
+#[tauri::command]
+pub fn figure_project_rename(
+    state: State<'_, Arc<AppState>>,
+    id: String,
+    name: String,
+) -> Result<album::FigureProject, String> {
+    let clean = album::clean_project_name(&name)?;
+    state.library.update_album(|al| {
+        let p = al
+            .projects
+            .iter_mut()
+            .find(|x| x.id == id)
+            .ok_or_else(|| "프로젝트를 찾지 못했어요.".to_string())?;
+        p.name = clean;
+        Ok(p.clone())
+    })
+}
+
+#[tauri::command]
+pub fn figure_project_delete(state: State<'_, Arc<AppState>>, id: String) -> Result<(), String> {
+    state.library.update_album(|al| {
+        al.projects.retain(|p| p.id != id);
+        for it in &mut al.items {
+            if it.project_id.as_deref() == Some(id.as_str()) {
+                it.project_id = None;
+            }
+        }
+        Ok(())
+    })
 }
 
 /// 같은 종류 섹션을 분석한 논문들의 공통점을 AI로 정리해 노트에 저장한다
