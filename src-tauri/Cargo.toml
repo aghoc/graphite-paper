@@ -1,6 +1,6 @@
 [package]
 name = "graphite-paper"
-version = "0.2.0"
+version = "0.3.0"
 description = "Graphite 디자인의 논문 리더"
 license = "MIT"
 edition = "2024"
